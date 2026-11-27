@@ -617,7 +617,7 @@ const dialSvg = (angle, color, ticks, from = -135) => {
 /** ¿Se puede mover a mano la pista seleccionada? */
 function manualTarget() {
   const e = byId(focusId);
-  if (!e || !e.offCtl || mode === 'warn' || busy || isRef(e) || !refOf(e)?.offCtl) return null;
+  if (!e || !e.offCtl || mode === 'warn' || busy || isRef(e) || !refOf(e)?.offCtl || e.result?.kind !== 'ok') return null;
   return e;
 }
 
@@ -850,10 +850,19 @@ async function moveClips(e, ms) {
   // Un clip que está entero encima de otro se mueve con él (LUNA mueve todo el tramo).
   clips = clips.filter((c) => !clips.some((o) => o !== c && o.start.value <= c.start.value && o.stop.value >= c.stop.value && (o.start.value < c.start.value || o.stop.value > c.stop.value)));
   if (!clips.length) throw Object.assign(new Error(t('msgNoClips')), { quiet: true });
+  // LUNA no deja un clip antes del inicio (lo deja en 0 sin avisar): se comprueba antes de mover nada.
+  if (clips.some((c) => tl.seconds(c.start.value) + ms / 1000 < -1e-9)) throw Object.assign(new Error(t('msgClipsStart')), { quiet: true });
+  const first = clips[0];
+  const s0 = tl.seconds(first.start.value);
   const to = new Map(clips.map((c) => [c, Math.round(tl.tickAtSeconds(tl.seconds(c.start.value) + ms / 1000))]));
-  if ([...to.values()].some((v) => v < 0)) throw Object.assign(new Error(t('msgClipsStart')), { quiet: true });
-  for (const c of ms > 0 ? clips.reverse() : clips) await c.move(to.get(c));
-  clipShift.set(e.id, (clipShift.get(e.id) ?? 0) + ms);
+  try {
+    for (const c of ms > 0 ? [...clips].reverse() : clips) await c.move(to.get(c));
+  } finally {
+    // Se apunta lo que LUNA ha hecho de verdad, aunque algo falle a medias.
+    await lane.clips.load();
+    const now = lane.clips.items.find((c) => c.id === first.id) ?? first;
+    clipShift.set(e.id, (clipShift.get(e.id) ?? 0) + (tl.seconds(now.start.value) - s0) * 1000);
+  }
 }
 
 /** Confirma con la lista de cambios (por grupo). Resuelve true si el usuario acepta. */
