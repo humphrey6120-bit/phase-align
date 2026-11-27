@@ -236,3 +236,34 @@ describe('Estado, global y plan', () => {
     expect(L.role('Pista 7')).toBe('roleOther');
   });
 });
+
+describe('Grupos por bus y referencia automática', () => {
+  it('referencia provisional: bombo dentro antes que fuera, caja arriba, DI…', () => {
+    const ref = (names) => L.provisionalRef(names.map((name, i) => ({ id: String(i), name })));
+    expect(ref(['OVH_HH_03', 'SN TOP1_03', 'BD OUT_03', 'BD IN_03', 'ROOM_RIDE_03'])).toBe('3');
+    expect(ref(['SN BOTTOM_03', 'SN TOP1_03', 'TOM 1_03'])).toBe('1');
+    expect(ref(['BASS AMP', 'BASS DI_03'])).toBe('1');
+    expect(ref(['GUIT_1_03', 'GUIT_2_03'])).toBe('0'); // a igualdad, la primera
+    expect(ref([])).toBe(null);
+  });
+
+  it('cambia la referencia al micro que recibe antes el sonido, si está bien relacionado', () => {
+    expect(L.earlierRef([{ id: 'a', lagMs: 1.2, corr: 0.7 }, { id: 'b', lagMs: -0.8, corr: 0.6 }, { id: 'c', lagMs: -2, corr: 0.1 }])).toBe('b');
+    expect(L.earlierRef([{ id: 'a', lagMs: 1.2, corr: 0.7 }, { id: 'b', lagMs: -0.02, corr: 0.9 }])).toBe(null); // casi igual: no cambia
+    expect(L.earlierRef([{ id: 'c', lagMs: -2, corr: 0.1 }])).toBe(null); // sin relación: no cuenta
+  });
+
+  it('rango automático ±30 ms: encuentra un micro de sala a 25 ms', () => {
+    const SR2 = 48000;
+    const s2 = noise(SR2 * 3, 21);
+    const m2 = Math.round((L.AUTO_RANGE_MS / 1000) * SR2);
+    const r = L.bestAlignment(s2.slice(SR2, SR2 * 2), withMargin(delay(s2, 1200), SR2, SR2, m2), m2, SR2);
+    expect(r.lag).toBe(1200);
+    expect(L.samplesToMs(r.lag, SR2)).toBeCloseTo(25, 6);
+  });
+
+  it('resumen de toda la sesión', () => {
+    expect(L.countStatuses(['inPhase', 'inPhase', 'partial', 'inverted', 'unrelated', 'noSignal'])).toEqual({ inPhase: 2, partial: 1, outOfPhase: 0, inverted: 1, unrelated: 1 });
+  });
+});
+

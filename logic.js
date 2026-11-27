@@ -360,6 +360,66 @@ const AddOnLogic = {
     return 'roleOther';
   },
 
+  // ---------- Grupos por bus y referencia automática ----------
+  /** Rango automático (±ms): cubre desde micros pegados hasta salas grandes (unos 10 m). */
+  AUTO_RANGE_MS: 30,
+
+  /**
+   * Prioridad para la referencia provisional de un grupo (menor = mejor): el micro que suele estar más
+   * cerca de la fuente. Bombo dentro, bombo, caja arriba, caja, DI, micros cercanos… y el resto.
+   */
+  refPriority(name) {
+    const n = String(name ?? '').toLowerCase();
+    const role = AddOnLogic.role(name);
+    if (role === 'roleKick') return /\bin\b|_in|\bin_|inside|dentro/.test(n) ? 0 : 1;
+    if (role === 'roleSnare') return /top|arriba|up/.test(n) ? 2 : 3;
+    if (/\bdi\b|_di\b|\bdi_|d\.i\./.test(n)) return 4;
+    if (role === 'roleBass') return 5;
+    if (role === 'roleTom' || role === 'roleHihat') return 6;
+    if (role === 'roleGuitar' || role === 'roleKeys' || role === 'roleVocal') return 7;
+    if (role === 'roleOverhead' || role === 'roleCymbal') return 8;
+    if (role === 'roleRoom') return 9;
+    return 7;
+  },
+
+  /** Referencia provisional de un grupo: la de menor prioridad; a igualdad, la primera. ids: [{ id, name }]. */
+  provisionalRef(members) {
+    let best = null;
+    for (const m of members) if (!best || AddOnLogic.refPriority(m.name) < AddOnLogic.refPriority(best.name)) best = m;
+    return best?.id ?? null;
+  },
+
+  /**
+   * Tras analizar un grupo contra la referencia provisional: si otro micro bien relacionado (|r| ≥ 0,4)
+   * recibe el sonido ANTES (retardo negativo de más de 0,05 ms), es mejor referencia: está más cerca de
+   * la fuente. results: [{ id, lagMs, corr }]. Devuelve su id o null.
+   */
+  earlierRef(results) {
+    let best = null;
+    for (const r of results) {
+      if (!Number.isFinite(r.corr) || Math.abs(r.corr) < 0.4 || !(r.lagMs < -0.05)) continue;
+      if (!best || r.lagMs < best.lagMs) best = r;
+    }
+    return best?.id ?? null;
+  },
+
+  /**
+   * Grupo de una pista: la carpeta de suma donde LUNA la suma (folder = { id, name }), si no el bus al
+   * que va su salida principal (dest = Destination del SDK). Directa al máster o sin ruta: grupo '_none'.
+   */
+  busGroup(folder, dest) {
+    if (folder) return { key: `f:${folder.id}`, name: folder.name ?? folder.id };
+    if (dest && dest.busType !== 'master' && dest.busUid) return { key: `b:${dest.busUid}`, name: dest.name ?? dest.busUid };
+    return { key: '_none', name: null };
+  },
+
+  /** Recuento de estados para el resumen de toda la sesión. statuses: lista de estados. */
+  countStatuses(statuses) {
+    const c = { inPhase: 0, partial: 0, outOfPhase: 0, inverted: 0, unrelated: 0 };
+    for (const s of statuses) if (s in c) c[s]++;
+    return c;
+  },
+
   /** Ajustes de partida: rango (±ms) y tolerancia (±°) según el tipo de fuentes. */
   PRESETS: [
     { id: 'kit', key: 'pKit', rangeMs: 10, tolerance: 30 },
