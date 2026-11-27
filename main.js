@@ -493,6 +493,68 @@ function waveSvg(e, W, H) {
     + `<text x="2" y="${H - 3}" fill="#8a8a8e" font-size="9">−${fmt(spanMs, 1)} ms</text><text x="${W - 2}" y="${H - 3}" fill="#8a8a8e" font-size="9" text-anchor="end">+${fmt(spanMs, 1)} ms</text>`;
 }
 
+// ---------- Tutorial: pasos en orden de uso, iluminando cada zona ----------
+const TOUR = [
+  ['#modes'],
+  ['#views', '#method'],
+  ['#range', '#window', '#tol', '#speed'],
+  ['#analyze'],
+  ['.ghead select'],
+  ['#rows'],
+  ['#gval', '#summary', '.curve', '#bands'],
+  ['#manual'],
+  ['#undo', '#apply'],
+];
+let tourAt = -1;
+
+function startTour() { tourAt = 0; $('tour').hidden = false; paintTour(); }
+function endTour() { tourAt = -1; $('tour').hidden = true; store.set('tourSeen', true); }
+
+function paintTour() {
+  if (tourAt < 0) return;
+  const n = TOUR.length;
+  $('tStep').textContent = t('tourStep', { i: tourAt + 1, n });
+  $('tTitle').textContent = t(`tour${tourAt + 1}T`);
+  $('tBody').textContent = t(`tour${tourAt + 1}B`);
+  $('tPrev').disabled = tourAt === 0;
+  $('tNext').textContent = t(tourAt === n - 1 ? 'tourDone' : 'tourNext');
+  // Zona: la unión de los elementos del paso (las listas, con su etiqueta).
+  let els = TOUR[tourAt].map((q) => document.querySelector(q)).filter(Boolean).map((el) => (el.tagName === 'SELECT' && el.closest('label')) || el);
+  if (!els.length) els = [$('rows')];
+  const rs = els.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+  const pad = 5;
+  const u = { left: Math.min(...rs.map((r) => r.left)) - pad, top: Math.min(...rs.map((r) => r.top)) - pad, right: Math.max(...rs.map((r) => r.right)) + pad, bottom: Math.max(...rs.map((r) => r.bottom)) + pad };
+  u.top = Math.max(2, u.top); u.left = Math.max(2, u.left); u.right = Math.min(innerWidth - 2, u.right); u.bottom = Math.min(innerHeight - 2, u.bottom);
+  Object.assign($('tourHole').style, { left: `${u.left}px`, top: `${u.top}px`, width: `${u.right - u.left}px`, height: `${u.bottom - u.top}px` });
+  // Tarjeta: debajo, encima, a un lado o en el centro, según quepa.
+  const card = $('tourCard');
+  const cw = card.offsetWidth, ch = card.offsetHeight, gap = 12;
+  let x, y;
+  if (u.bottom + gap + ch < innerHeight - 6) { y = u.bottom + gap; x = u.left; }
+  else if (u.top - gap - ch > 6) { y = u.top - gap - ch; x = u.left; }
+  else if (u.right + gap + cw < innerWidth - 6) { x = u.right + gap; y = u.top; }
+  else if (u.left - gap - cw > 6) { x = u.left - gap - cw; y = u.top; }
+  else { x = (innerWidth - cw) / 2; y = (innerHeight - ch) / 2; }
+  card.style.left = `${Math.max(6, Math.min(innerWidth - cw - 6, x))}px`;
+  card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, y))}px`;
+}
+
+function initTour() {
+  $('help').onclick = startTour;
+  $('tClose').onclick = endTour;
+  $('tPrev').onclick = () => { if (tourAt > 0) { tourAt--; paintTour(); } };
+  $('tNext').onclick = () => { if (tourAt < TOUR.length - 1) { tourAt++; paintTour(); } else endTour(); };
+  addEventListener('keydown', (ev) => {
+    if (tourAt < 0) return;
+    if (ev.key === 'Escape') endTour();
+    else if (ev.key === 'ArrowRight') $('tNext').click();
+    else if (ev.key === 'ArrowLeft') $('tPrev').click();
+  });
+  addEventListener('resize', paintTour);
+  I18N.onChange(paintTour);
+  if (!store.get('tourSeen', false)) setTimeout(startTour, 600); // la primera vez, solo
+}
+
 /** Aviso antes de pasar a «Mover clips». */
 function confirmClips() {
   const dlg = $('confClips');
@@ -602,7 +664,7 @@ function fillSettings() {
 // ---------- Corrección manual (como un IBP: retardo a mano, con la correlación en directo) ----------
 let manualKey = '';
 const COARSE_MS = 30;
-const dialSvg = (angle, color, ticks, from = -135) => {
+const dialSvg = (angle, color, ticks, from = -135, neve = false) => {
   const r = (deg, rad) => { const q = ((deg - 90) * Math.PI) / 180; return [32 + rad * Math.cos(q), 32 + rad * Math.sin(q)]; };
   let marks = '';
   for (let i = 0; i <= ticks; i++) { const a = -135 + (270 * i) / ticks; const [x1, y1] = r(a, 29); const [x2, y2] = r(a, i % (ticks / 2) === 0 ? 24.5 : 26.5); marks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#55555b" stroke-width="1.2"/>`; }
@@ -610,8 +672,16 @@ const dialSvg = (angle, color, ticks, from = -135) => {
   const [x1, y1] = r(lo, 29), [x2, y2] = r(hi, 29);
   return marks
     + `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A29 29 0 ${hi - lo > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`
-    + `<circle cx="32" cy="32" r="21" fill="#202024" stroke="#0a0a0b" stroke-width="1.5"/><circle cx="32" cy="32" r="17" fill="#2a2a2f"/>`
-    + `<line x1="${r(angle, 6)[0].toFixed(1)}" y1="${r(angle, 6)[1].toFixed(1)}" x2="${r(angle, 19)[0].toFixed(1)}" y2="${r(angle, 19)[1].toFixed(1)}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
+    + (neve
+      // Estilo consola británica: faldón gris, tapa granate con brillo y raya crema.
+      ? `<defs><radialGradient id="nvSkirt" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#8d8d93"/><stop offset=".55" stop-color="#4b4b51"/><stop offset="1" stop-color="#26262a"/></radialGradient>`
+        + `<radialGradient id="nvCap" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#c2485a"/><stop offset=".45" stop-color="#8c1f2e"/><stop offset="1" stop-color="#4e0f18"/></radialGradient></defs>`
+        + `<circle cx="32" cy="32" r="22" fill="url(#nvSkirt)" stroke="#0a0a0b" stroke-width="1.2"/>`
+        + `<circle cx="32" cy="32" r="16" fill="url(#nvCap)" stroke="#2a070c" stroke-width="1"/>`
+        + `<ellipse cx="28" cy="25.5" rx="7" ry="3.6" fill="#fff" opacity=".18"/>`
+        + `<line x1="${r(angle, 4)[0].toFixed(1)}" y1="${r(angle, 4)[1].toFixed(1)}" x2="${r(angle, 21)[0].toFixed(1)}" y2="${r(angle, 21)[1].toFixed(1)}" stroke="#f3ead8" stroke-width="2.6" stroke-linecap="round"/>`
+      : `<circle cx="32" cy="32" r="21" fill="#202024" stroke="#0a0a0b" stroke-width="1.5"/><circle cx="32" cy="32" r="17" fill="#2a2a2f"/>`
+        + `<line x1="${r(angle, 6)[0].toFixed(1)}" y1="${r(angle, 6)[1].toFixed(1)}" x2="${r(angle, 19)[0].toFixed(1)}" y2="${r(angle, 19)[1].toFixed(1)}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`);
 };
 
 /** ¿Se puede mover a mano la pista seleccionada? */
@@ -728,7 +798,7 @@ function paintManual() {
   const sr = srOf(e);
   const pos = tgt ? (shownPos ?? positionOf(e)) : 0;
   const P = L.POSITION_MS;
-  $('mPos').querySelector('svg').innerHTML = dialSvg((Math.max(-P, Math.min(P, pos)) / P) * 135, '#e0a040', 6, 0);
+  $('mPos').querySelector('svg').innerHTML = dialSvg((Math.max(-P, Math.min(P, pos)) / P) * 135, '#e0a040', 6, 0, true);
   $('mPos').querySelector('.v').textContent = tgt ? t('manPosVal', { ms: signed(pos), smp: signed(Math.round(L.msToSamples(pos, sr)), 0) }) : '–';
   for (const b of $('mFine').querySelectorAll('button')) {
     const n = b.dataset.unit === 'ms' ? fmt(0.1, 1) : '1';
@@ -1028,6 +1098,7 @@ async function connect() {
   $('mBest').onclick = () => manualBest();
   $('mZero').onclick = () => manualZero();
   initManual();
+  initTour();
 
   paintAll();
   for (;;) {
