@@ -306,7 +306,7 @@ const AddOnLogic = {
    *          offMs (latency_offset actual), invert (actual) }]
    * Devuelve [{ id, offMs, invert }] solo con lo que cambia.
    */
-  alignmentPlan(rows) {
+  alignmentPlan(rows, { allowNegative = false } = {}) {
     const ref = rows.find((r) => r.isRef);
     if (!ref) return [];
     const target = new Map(); // id -> { offMs, invert }
@@ -315,7 +315,7 @@ const AddOnLogic = {
       target.set(r.id, { offMs: ref.offMs - r.lagMs, invert: (r.corr < 0) !== ref.invert });
     }
     if (!target.size) return [];
-    const minOff = Math.min(0, ...[...target.values()].map((t) => t.offMs));
+    const minOff = allowNegative ? 0 : Math.min(0, ...[...target.values()].map((t) => t.offMs));
     const shift = minOff < 0 ? -minOff : 0;
     const changes = [];
     const push = (r, offMs, invert) => {

@@ -287,4 +287,14 @@ describe('Grupos por bus y referencia automática', () => {
     expect(L.alignState(-0.6, -0.6)).toBe('inverted');
     expect(L.alignState(0.05, 0.05)).toBe('unrelated');
   });
+
+  it('con «Mover clips» el plan puede adelantar una pista sin retrasar a nadie', () => {
+    const rows = [
+      { id: 'kick', isRef: true, analysed: true, lagMs: 0, corr: 1, offMs: 0, invert: false },
+      { id: 'oh', selected: true, analysed: true, lagMs: 3, corr: 0.7, offMs: 0, invert: false },
+      { id: 'sn', selected: false, analysed: true, lagMs: 1, corr: 0.6, offMs: 0, invert: false },
+    ];
+    expect(L.alignmentPlan(rows, { allowNegative: true })).toEqual([{ id: 'oh', offMs: -3, invert: false }]);
+    expect(L.alignmentPlan(rows).map((p) => p.id).sort()).toEqual(['kick', 'sn']);
+  });
 });
