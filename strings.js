@@ -1491,3 +1491,12 @@ I18N.add({
     "edgeTip": "O desfasamento encontrado está no limite do intervalo de procura: não é fiável e não é corrigido. Experimente outra referência (aos pares) ou um intervalo maior."
   }
 });
+I18N.add({
+  es: { msgDoneGroups: (p) => `Análisis listo: ${p.n} pistas en ${p.g} ${p.g == 1 ? 'grupo' : 'grupos'} en ${p.s} s` },
+  en: { msgDoneGroups: (p) => `Analysis ready: ${p.n} tracks in ${p.g} ${p.g == 1 ? 'group' : 'groups'} in ${p.s} s` },
+  ca: { msgDoneGroups: (p) => `Anàlisi llesta: ${p.n} pistes en ${p.g} ${p.g == 1 ? 'grup' : 'grups'} en ${p.s} s` },
+  fr: { msgDoneGroups: (p) => `Analyse prête : ${p.n} pistes dans ${p.g} ${p.g == 1 ? 'groupe' : 'groupes'} en ${p.s} s` },
+  de: { msgDoneGroups: (p) => `Analyse fertig: ${p.n} Spuren in ${p.g} ${p.g == 1 ? 'Gruppe' : 'Gruppen'} in ${p.s} s` },
+  it: { msgDoneGroups: (p) => `Analisi pronta: ${p.n} tracce in ${p.g} ${p.g == 1 ? 'gruppo' : 'gruppi'} in ${p.s} s` },
+  pt: { msgDoneGroups: (p) => `Análise pronta: ${p.n} faixas em ${p.g} ${p.g == 1 ? 'grupo' : 'grupos'} em ${p.s} s` },
+});

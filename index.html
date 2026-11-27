@@ -110,18 +110,18 @@
     .mknob .dial { width: 48px; height: 48px; cursor: ns-resize; border-radius: 50%; outline: none; }
     .mknob .dial:focus-visible { box-shadow: 0 0 0 2px var(--amber); }
     .mknob svg { width: 48px; height: 48px; display: block; }
-    .mknob { width: 96px; flex-shrink: 0; }
+    .mknob { width: 84px; flex-shrink: 0; }
     .mknob .v { font-size: 11px; color: #c9c9cd; font-variant-numeric: tabular-nums; white-space: nowrap; width: 96px; overflow: visible; }
-    .mknob .dirs { display: flex; justify-content: space-between; width: 92px; font-size: 9.5px; color: var(--dim); margin-top: -2px; }
+    .mknob .dirs { display: flex; justify-content: space-between; width: 84px; font-size: 9.5px; color: var(--dim); margin-top: -2px; }
     .mfine { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-    .fgrid button { font: 500 10px Barlow, -apple-system, sans-serif; padding: 4px 3px; min-width: 0; background: #1f1f22; color: #d6d6da; border: 1px solid #333338; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+    .fgrid { display: grid; grid-template-columns: max-content max-content; gap: 4px; }
+    .fgrid button { font: 500 9.5px Barlow, -apple-system, sans-serif; padding: 4px 2px; min-width: 0; letter-spacing: -.1px; background: #1f1f22; color: #d6d6da; border: 1px solid #333338; border-radius: 4px; cursor: pointer; white-space: nowrap; }
     .fgrid button:hover { border-color: #55555b; }
     .manual.off .mfine { opacity: .35; pointer-events: none; }
     .manual.off .mknob, .manual.off .mbtns, .manual.off .mside { opacity: .35; pointer-events: none; }
     .mside { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; flex-shrink: 0; }
     .mside .pol { width: 38px; }
-    .mmax { font-size: 10px; color: var(--dim); white-space: nowrap; margin-top: -3px; }
+    .mmax { font-size: 10px; color: var(--dim); max-width: 66px; text-align: right; line-height: 1.15; margin-top: -3px; }
     #mCorr { font: 700 24px var(--cond); line-height: 1; }
     #mCorr.c-inPhase { color: var(--green); } #mCorr.c-partial { color: var(--partial); } #mCorr.c-outOfPhase, #mCorr.c-inverted { color: var(--red); }
     .mres { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #b9b9bd; font-variant-numeric: tabular-nums; }
