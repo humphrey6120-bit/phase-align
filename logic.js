@@ -1,0 +1,405 @@
+// Phase Align: lógica sin DOM (se prueba con señales sintéticas en tests/).
+//
+// Convenios:
+// - `ref` es el tramo de la pista de referencia (Float32Array, N muestras).
+// - `x` es el tramo de otra pista en el MISMO intervalo de la línea de tiempo, con `margin` muestras de
+//   más a cada lado, para poder desplazarlo ±margin.
+// - corr(lag) = Pearson entre ref[i] y x[margin + i + lag]. lag > 0: la pista suena RETRASADA respecto a
+//   la referencia (en los archivos). Pico negativo: polaridad invertida.
+// - Retardo en LUNA: control `latency_offset` de la pista, en ms (positivo = retrasa la pista; LUNA lo
+//   redondea a muestras del motor). Polaridad: `input_trim_invert_*`.
+// - Lo que suena ahora: la pista va retrasada respecto a la referencia (L + off_x − off_ref). Por eso la
+//   correlación "actual" es corr(round((off_ref − off_x)·sr/1000)) con el signo de la polaridad.
+
+const AddOnLogic = {
+  // ---------- Correlación ----------
+  /** Pearson entre ref[0..n) y x[margin+lag .. margin+lag+n). NaN si alguna es silencio. */
+  pearsonAt(ref, x, margin, lag, n = ref.length) {
+    const off = margin + lag;
+    if (off < 0 || off + n > x.length) return NaN;
+    let sa = 0, sb = 0;
+    for (let i = 0; i < n; i++) { sa += ref[i]; sb += x[off + i]; }
+    const ma = sa / n, mb = sb / n;
+    let sab = 0, saa = 0, sbb = 0;
+    for (let i = 0; i < n; i++) {
+      const a = ref[i] - ma, b = x[off + i] - mb;
+      sab += a * b; saa += a * a; sbb += b * b;
+    }
+    if (!(saa > 1e-12) || !(sbb > 1e-12)) return NaN;
+    return Math.max(-1, Math.min(1, sab / Math.sqrt(saa * sbb)));
+  },
+
+  /** Promedia bloques de `f` muestras (filtro paso bajo tosco + diezmado) para la búsqueda rápida. */
+  decimate(x, f) {
+    if (f <= 1) return x;
+    const out = new Float32Array(Math.floor(x.length / f));
+    for (let i = 0; i < out.length; i++) {
+      let s = 0;
+      const o = i * f;
+      for (let k = 0; k < f; k++) s += x[o + k];
+      out[i] = s / f;
+    }
+    return out;
+  },
+
+  /**
+   * Retardo por GCC-PHAT (correlación cruzada generalizada con transformada de fase), la técnica
+   * estándar para estimar el retardo entre micros: blanquea el espectro para que cuenten igual graves y
+   * ataques, y así un bombo o un bajo repetitivos no confunden el pico. Promedia el espectro cruzado en
+   * tramos (Welch). Devuelve el desfase entero en ±margin (lag > 0: x va tarde) o null si no hay señal.
+   */
+  gccLag(ref, x, margin, sampleRate, { beta = 0.8, loHz = 40 } = {}) {
+    const n = ref.length;
+    let N = 8192;
+    while (N < 4 * margin + 2048) N *= 2;
+    if (n < N) { N = 2 ** Math.floor(Math.log2(n)); if (N < 4 * margin + 64) return null; }
+    const half = N / 2;
+    const hop = N / 2;
+    const win = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+    const sr = new Float64Array(half + 1), si = new Float64Array(half + 1);
+    const ar = new Float64Array(N), ai = new Float64Array(N), br = new Float64Array(N), bi = new Float64Array(N);
+    let frames = 0;
+    for (let o = 0; o + N <= n && frames < 120; o += hop, frames++) {
+      for (let i = 0; i < N; i++) { ar[i] = ref[o + i] * win[i]; ai[i] = 0; br[i] = (x[margin + o + i] ?? 0) * win[i]; bi[i] = 0; }
+      AddOnLogic.fft(ar, ai);
+      AddOnLogic.fft(br, bi);
+      for (let k = 0; k <= half; k++) { sr[k] += ar[k] * br[k] + ai[k] * bi[k]; si[k] += ar[k] * bi[k] - ai[k] * br[k]; }
+    }
+    if (!frames) return null;
+    // PHAT-β: divide por |S|^β; fuera de banda (por debajo de loHz y por encima del 90 % de Nyquist), cero.
+    const k0 = Math.max(1, Math.ceil((loHz * N) / sampleRate)), k1 = Math.floor(half * 0.9);
+    const re = new Float64Array(N), im = new Float64Array(N);
+    let energy = 0;
+    for (let k = k0; k <= k1; k++) {
+      const m = Math.hypot(sr[k], si[k]);
+      energy += m;
+      if (!(m > 1e-20)) continue;
+      const w = 1 / m ** beta;
+      re[k] = sr[k] * w; im[k] = si[k] * w;
+      re[N - k] = re[k]; im[N - k] = -im[k]; // simetría hermítica (señal real)
+    }
+    if (!(energy > 1e-12)) return null;
+    // IFFT por conjugación: conj(FFT(conj(G))) / N.
+    for (let k = 0; k < N; k++) im[k] = -im[k];
+    AddOnLogic.fft(re, im);
+    let best = 0, bestAbs = -1;
+    for (let l = -margin; l <= margin; l++) {
+      const v = Math.abs(re[(l + N) % N]);
+      if (v > bestAbs) { bestAbs = v; best = l; }
+    }
+    return best;
+  },
+
+  /**
+   * Mejor alineación de `x` respecto a `ref` en ±margin muestras. El retardo sale de GCC-PHAT (robusto
+   * con graves repetitivos); se afina a la muestra con Pearson en su entorno, que da también la
+   * correlación y la polaridad. Si GCC-PHAT no puede (tramo muy corto), búsqueda por Pearson: rápida
+   * sobre las señales diezmadas a ~24 kHz y afinado a la muestra en la zona del pico.
+   * Devuelve { lag (entero), lagFrac (con interpolación parabólica), corr (Pearson en `lag`, con signo) }
+   * o { corr: NaN } si no hay señal.
+   */
+  bestAlignment(ref, x, margin, sampleRate) {
+    const n = ref.length;
+    if (!n || x.length < n + 2 * margin) return { lag: 0, lagFrac: 0, corr: NaN };
+    const cacheG = new Map();
+    const atG = (l) => {
+      if (!cacheG.has(l)) cacheG.set(l, Math.abs(l) > margin ? NaN : AddOnLogic.pearsonAt(ref, x, margin, l, n));
+      return cacheG.get(l);
+    };
+    const g = AddOnLogic.gccLag(ref, x, margin, sampleRate);
+    if (g !== null) {
+      // Afinado: la muestra con más |Pearson| a ±2 del pico de GCC-PHAT.
+      let best = { lag: g, corr: atG(g) };
+      for (let l = g - 2; l <= g + 2; l++) {
+        const c = atG(l);
+        if (Number.isFinite(c) && (!Number.isFinite(best.corr) || Math.abs(c) > Math.abs(best.corr))) best = { lag: l, corr: c };
+      }
+      if (Number.isFinite(best.corr)) {
+        const y0 = Math.abs(atG(best.lag - 1)), y1 = Math.abs(best.corr), y2 = Math.abs(atG(best.lag + 1));
+        const den = y0 - 2 * y1 + y2;
+        const frac = Number.isFinite(den) && den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (y0 - y2)) / den)) : 0;
+        return { lag: best.lag, lagFrac: best.lag + frac, corr: best.corr, method: 'gcc' };
+      }
+    }
+    const f = Math.max(1, Math.round(sampleRate / 24000));
+    const rd = AddOnLogic.decimate(ref, f);
+    const xd = AddOnLogic.decimate(x, f);
+    const md = Math.floor(margin / f);
+    // Longitud común que cabe para todos los desfases ±md.
+    const nd = Math.min(rd.length, xd.length - 2 * md);
+    let bestD = 0, bestAbs = -1;
+    if (nd > 0) {
+      for (let l = -md; l <= md; l++) {
+        const c = AddOnLogic.pearsonAt(rd, xd, md, l, nd);
+        if (Number.isFinite(c) && Math.abs(c) > bestAbs) { bestAbs = Math.abs(c); bestD = l; }
+      }
+    }
+    if (bestAbs < 0) return { lag: 0, lagFrac: 0, corr: NaN };
+    // Afinado a resolución completa alrededor del pico encontrado.
+    const centre = bestD * f;
+    const span = 2 * f + 2;
+    let best = { lag: 0, corr: NaN };
+    const cache = new Map();
+    const at = (l) => {
+      if (!cache.has(l)) cache.set(l, Math.abs(l) > margin ? NaN : AddOnLogic.pearsonAt(ref, x, margin, l, n));
+      return cache.get(l);
+    };
+    for (let l = centre - span; l <= centre + span; l++) {
+      const c = at(l);
+      if (Number.isFinite(c) && (!Number.isFinite(best.corr) || Math.abs(c) > Math.abs(best.corr))) best = { lag: l, corr: c };
+    }
+    if (!Number.isFinite(best.corr)) return { lag: 0, lagFrac: 0, corr: NaN };
+    // Interpolación parabólica sobre |corr| para mostrar el retardo con decimales.
+    const y0 = Math.abs(at(best.lag - 1)), y1 = Math.abs(best.corr), y2 = Math.abs(at(best.lag + 1));
+    const den = y0 - 2 * y1 + y2;
+    const frac = Number.isFinite(den) && den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (y0 - y2)) / den)) : 0;
+    return { lag: best.lag, lagFrac: best.lag + frac, corr: best.corr };
+  },
+
+  // ---------- Espectro cruzado ----------
+  /** FFT compleja radix-2 en el sitio (re, im: Float64Array de longitud potencia de 2). */
+  fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = (-2 * Math.PI) / len;
+      const wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) {
+          const ar = re[i + k], ai = im[i + k];
+          const br = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+          const bi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+          re[i + k] = ar + br; im[i + k] = ai + bi;
+          re[i + k + len / 2] = ar - br; im[i + k + len / 2] = ai - bi;
+          const t = cr * wr - ci * wi;
+          ci = cr * wi + ci * wr;
+          cr = t;
+        }
+      }
+    }
+  },
+
+  /**
+   * Espectro cruzado promediado (Welch, ventana de Hann, sin solape) entre ref y x desplazada `lag`
+   * muestras. Devuelve { size, re, im, mag } por bin: fase = atan2(im, re), positiva si la pista
+   * va ADELANTADA respecto a la referencia en esa frecuencia.
+   */
+  crossSpectrum(ref, x, margin, lag, sampleRate, { size, maxFrames = 48 } = {}) {
+    const N = size ?? 2 ** Math.ceil(Math.log2(sampleRate * 0.085));
+    const half = N / 2;
+    const sr = new Float64Array(half + 1), si = new Float64Array(half + 1);
+    const win = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+    const frames = Math.min(maxFrames, Math.floor(ref.length / N));
+    const ar = new Float64Array(N), ai = new Float64Array(N), br = new Float64Array(N), bi = new Float64Array(N);
+    for (let f = 0; f < frames; f++) {
+      const o = f * N;
+      const xo = margin + lag + o;
+      if (xo < 0 || xo + N > x.length) continue;
+      for (let i = 0; i < N; i++) { ar[i] = ref[o + i] * win[i]; ai[i] = 0; br[i] = x[xo + i] * win[i]; bi[i] = 0; }
+      AddOnLogic.fft(ar, ai);
+      AddOnLogic.fft(br, bi);
+      for (let k = 0; k <= half; k++) {
+        // conj(R) · X
+        sr[k] += ar[k] * br[k] + ai[k] * bi[k];
+        si[k] += ar[k] * bi[k] - ai[k] * br[k];
+      }
+    }
+    const mag = new Float64Array(half + 1);
+    for (let k = 0; k <= half; k++) mag[k] = Math.hypot(sr[k], si[k]);
+    return { size: N, re: sr, im: si, mag, frames };
+  },
+
+  /** Fase media (grados, −180…180) del espectro cruzado entre lo, hi Hz, ponderada por magnitud. null sin energía. */
+  phaseBetween(cs, sampleRate, lo, hi) {
+    const hz = sampleRate / cs.size;
+    const k0 = Math.max(1, Math.ceil(lo / hz)), k1 = Math.min(cs.re.length - 1, Math.floor(hi / hz));
+    let re = 0, im = 0, total = 0;
+    for (let k = k0; k <= k1; k++) { re += cs.re[k]; im += cs.im[k]; total += cs.mag[k]; }
+    if (!(total > 1e-9) || k1 < k0) return null;
+    return (Math.atan2(im, re) * 180) / Math.PI;
+  },
+
+  BANDS: [[40, 150], [150, 500], [500, 2000], [2000, 8000]],
+
+  /** Desfase por banda: [{ lo, hi, deg|null }]. */
+  bandPhases(cs, sampleRate) {
+    return AddOnLogic.BANDS.map(([lo, hi]) => ({ lo, hi, deg: AddOnLogic.phaseBetween(cs, sampleRate, lo, hi) }));
+  },
+
+  /** Curva de fase en tercios de octava de 20 Hz a 20 kHz (o Nyquist): [{ hz, deg|null }]. */
+  phaseCurve(cs, sampleRate) {
+    const out = [];
+    const top = Math.min(20000, sampleRate / 2 - 1);
+    for (let c = 20; c <= top; c *= 2 ** (1 / 3)) {
+      const lo = c / 2 ** (1 / 6), hi = c * 2 ** (1 / 6);
+      out.push({ hz: c, deg: AddOnLogic.phaseBetween(cs, sampleRate, lo, hi) });
+    }
+    return out;
+  },
+
+  // ---------- Estado, global y plan ----------
+  /**
+   * Por debajo de esto (en valor absoluto) las dos pistas no comparten sonido (p. ej. un bajo DI frente al
+   * bombo): el retardo que sale es ruido y no se corrige. Medido con una sesión real: fuentes sin relación
+   * dan |r| ≈ 0,01–0,08.
+   */
+  UNRELATED: 0.15,
+
+  /** Estado según la correlación en la alineación óptima (con signo). */
+  status(corr) {
+    if (!Number.isFinite(corr)) return 'noSignal';
+    if (Math.abs(corr) < AddOnLogic.UNRELATED) return 'unrelated';
+    if (corr < 0) return 'inverted';
+    if (corr >= 0.8) return 'inPhase';
+    if (corr >= 0.4) return 'partial';
+    return 'outOfPhase';
+  },
+
+  /** Correlación global: media de la correlación actual de las pistas analizadas (sin la referencia). */
+  globalCorrelation(rows) {
+    const v = rows.filter((r) => !r.isRef && Number.isFinite(r.corrNow) && !(Math.abs(r.corrBest ?? r.corrNow) < AddOnLogic.UNRELATED)).map((r) => r.corrNow);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN;
+  },
+
+  /** ms ↔ muestras a una frecuencia dada. */
+  msToSamples: (ms, sr) => (ms * sr) / 1000,
+  samplesToMs: (s, sr) => (s / sr) * 1000,
+
+  /**
+   * Correlación de lo que suena ahora: corr en el desfase que dejan los offsets actuales, con el signo
+   * de las polaridades. `corrAt(lag)` evalúa la correlación en un desfase entero de muestras.
+   */
+  currentCorrelation(corrAt, { offMs, refOffMs, invert, refInvert, sampleRate }) {
+    const lag = Math.round(AddOnLogic.msToSamples(refOffMs - offMs, sampleRate));
+    const c = corrAt(lag);
+    return Number.isFinite(c) ? c * (invert !== refInvert ? -1 : 1) : NaN;
+  },
+
+  /**
+   * Plan para alinear las pistas elegidas con la referencia. Sin retardos negativos: si alguna pista
+   * tiene que adelantarse, se retrasan un poco la referencia y las demás pistas analizadas, para que sus
+   * relaciones no cambien.
+   * rows: [{ id, isRef, selected, analysed, lagMs (retardo medido en los archivos), corr (óptima),
+   *          offMs (latency_offset actual), invert (actual) }]
+   * Devuelve [{ id, offMs, invert }] solo con lo que cambia.
+   */
+  alignmentPlan(rows) {
+    const ref = rows.find((r) => r.isRef);
+    if (!ref) return [];
+    const target = new Map(); // id -> { offMs, invert }
+    for (const r of rows) {
+      if (r.isRef || !r.analysed || !r.selected || !Number.isFinite(r.corr) || Math.abs(r.corr) < AddOnLogic.UNRELATED) continue;
+      target.set(r.id, { offMs: ref.offMs - r.lagMs, invert: (r.corr < 0) !== ref.invert });
+    }
+    if (!target.size) return [];
+    const minOff = Math.min(0, ...[...target.values()].map((t) => t.offMs));
+    const shift = minOff < 0 ? -minOff : 0;
+    const changes = [];
+    const push = (r, offMs, invert) => {
+      const off = Math.round(offMs * 10000) / 10000;
+      if (Math.abs(off - r.offMs) > 0.005 || invert !== r.invert) changes.push({ id: r.id, offMs: off, invert });
+    };
+    for (const r of rows) {
+      if (r.isRef) push(r, r.offMs + shift, r.invert);
+      else if (target.has(r.id)) push(r, target.get(r.id).offMs + shift, target.get(r.id).invert);
+      else if (r.analysed && shift) push(r, r.offMs + shift, r.invert); // mantiene su relación con la referencia
+    }
+    return changes;
+  },
+
+  /**
+   * Pasos del modo Gradual para una pista: de su offset actual hacia el objetivo, de 0,1 ms en 0,1 ms,
+   * mientras la correlación mejore. `corrNowAt(offMs)` da la correlación (con signo ya corregido) si la
+   * pista tuviera ese offset. Devuelve los offsets de cada paso (el último es donde se para).
+   */
+  gradualSteps(fromMs, toMs, corrNowAt, stepMs = 0.1) {
+    const steps = [];
+    const dir = Math.sign(toMs - fromMs);
+    if (!dir) return steps;
+    let cur = fromMs;
+    let best = corrNowAt(cur);
+    for (let i = 0; i < 1000; i++) {
+      const next = Math.abs(toMs - cur) <= stepMs ? toMs : cur + dir * stepMs;
+      const c = corrNowAt(next);
+      if (!(c > best) && next !== toMs) break; // deja de mejorar
+      if (next === toMs && !(c >= best)) break;
+      steps.push(Math.round(next * 10000) / 10000);
+      best = c;
+      cur = next;
+      if (cur === toMs) break;
+    }
+    return steps;
+  },
+
+  // ---------- Pistas ----------
+  /** Rol de una pista según su nombre (clave de texto): kick, snare, tom, hihat, overhead, room, bass, guitar, keys, vocal… */
+  role(name) {
+    const n = String(name ?? '').toLowerCase();
+    const rules = [
+      ['roleKick', /\b(bd|kick|kik|bombo|bass ?drum)\b|kick|bombo/],
+      ['roleSnare', /\b(sn|snr|snare|caja)\b|snare|caja/],
+      ['roleTom', /\btom|floor/],
+      ['roleHihat', /\b(hh|hat|hihat|hi-hat|charles)\b|hihat|hi-hat/],
+      ['roleOverhead', /\b(oh|ovh|overhead|over)\b|overhead|ovh/],
+      ['roleRoom', /\broom|amb(ient|iente)?\b/],
+      ['roleCymbal', /\bride|crash|cymbal|plato/],
+      ['roleBass', /\b(bass|bajo|bss|bs)\b|bass|bajo/],
+      ['roleGuitar', /\b(gtr|guit|guitar|guitarra|acc|acoustic)\b|guit|gtr|acc_/],
+      ['roleKeys', /\b(keys|piano|pno|organ|órgano|rhodes|synth)\b/],
+      ['roleVocal', /\b(vox|voc|vocal|voz|lead|back|bv|choir|coro)\b|vocal|voz|back_/],
+    ];
+    for (const [key, re] of rules) if (re.test(n)) return key;
+    return 'roleOther';
+  },
+
+  /** Ajustes de partida: rango (±ms) y tolerancia (±°) según el tipo de fuentes. */
+  PRESETS: [
+    { id: 'kit', key: 'pKit', rangeMs: 10, tolerance: 30 },
+    { id: 'close', key: 'pClose', rangeMs: 3, tolerance: 20 },
+    { id: 'rooms', key: 'pRooms', rangeMs: 30, tolerance: 45 },
+    { id: 'bass', key: 'pBass', rangeMs: 10, tolerance: 30 },
+    { id: 'guitar', key: 'pGuitar', rangeMs: 3, tolerance: 20 },
+    { id: 'pair', key: 'pPair', rangeMs: 2, tolerance: 15 },
+  ],
+  RANGES_MS: [1, 2, 3, 5, 10, 20, 30],
+  WINDOWS_S: [5, 10, 20, 30],
+
+  /** Ventana de `seconds` con más energía dentro de x (Float32Array), en muestras: { start, length }. */
+  loudestWindow(x, sampleRate, seconds) {
+    const len = Math.min(x.length, Math.round(seconds * sampleRate));
+    if (len >= x.length) return { start: 0, length: x.length };
+    const block = Math.max(1, Math.round(sampleRate * 0.25));
+    const nb = Math.floor(x.length / block);
+    const e = new Float64Array(nb);
+    for (let b = 0; b < nb; b++) { let s = 0; const o = b * block; for (let i = 0; i < block; i++) s += x[o + i] * x[o + i]; e[b] = s; }
+    const wb = Math.max(1, Math.floor(len / block));
+    let sum = 0;
+    for (let b = 0; b < wb && b < nb; b++) sum += e[b];
+    let best = sum, bestB = 0;
+    for (let b = wb; b < nb; b++) { sum += e[b] - e[b - wb]; if (sum > best) { best = sum; bestB = b - wb + 1; } }
+    return { start: Math.min(bestB * block, x.length - len), length: len };
+  },
+
+  /** Mezcla a mono de un AudioBuffer (o lista de canales) entre [start, start+len), con ceros fuera. */
+  monoSlice(channels, start, len) {
+    const out = new Float32Array(len);
+    const k = channels.length;
+    for (const ch of channels) {
+      for (let i = 0; i < len; i++) {
+        const j = start + i;
+        if (j >= 0 && j < ch.length) out[i] += ch[j] / k;
+      }
+    }
+    return out;
+  },
+};
+
+globalThis.AddOnLogic = AddOnLogic;

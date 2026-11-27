@@ -1,0 +1,23 @@
+{
+    "package_name": "Phase Align",
+    "id": "com.juanbru.phasealign",
+    "title": "Phase Align",
+    "version": "0.1.0",
+    "manufacturer": "Juan Bru",
+    "description": "Checks whether your recorded tracks are in phase with a reference track and helps you align them with delay and polarity.",
+    "categories": [
+        "Mixing & Mastering"
+    ],
+    "sdk_version": "3.1.2",
+    "min_luna_version": "3.1.2",
+    "engines": [
+        "luna"
+    ],
+    "html": "index.html",
+    "target": "window",
+    "floating": true,
+    "show_with_session": true,
+    "width": 1040,
+    "height": 680,
+    "unload_on_close": true
+}
