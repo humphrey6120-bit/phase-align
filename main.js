@@ -292,6 +292,7 @@ function stateOf(e) {
   const r = e.result;
   if (!r) return 'notAnalysed';
   if (r.kind !== 'ok') return { noAudio: 'noAudio', error: 'noAudio', stretched: 'stretched', noSignal: 'noSignal', alone: 'alone', noRef: 'noAudio' }[r.kind] ?? 'noAudio';
+  if (r.edge) return 'unrelated'; // desfase en el borde del rango: no fiable
   return L.alignState(effBest(e), e.corrNow);
 }
 const STATE_TEXT = { ref: 'stRef', inPhase: 'stInPhase', partial: 'stPartial', outOfPhase: 'stOut', inverted: 'stInverted', unrelated: 'stUnrelated', noSignal: 'stNoSignal', notAnalysed: 'stNotAnalysed', noAudio: 'stNoAudio', stretched: 'stStretched', alone: 'stAlone' };
@@ -403,7 +404,7 @@ function paintRow(e) {
   const stEl = row.querySelector('.st');
   stEl.className = `st ${STATE_CLASS[st] ?? 'c-none'}`;
   stEl.textContent = t(STATE_TEXT[st] ?? 'stNotAnalysed');
-  stEl.title = st === 'unrelated' ? t('unrelatedTip') : st === 'alone' ? t('grpAloneTip') : '';
+  stEl.title = e.result?.edge ? t('edgeTip') : st === 'unrelated' ? t('unrelatedTip') : st === 'alone' ? t('grpAloneTip') : '';
 }
 
 // ---------- Resumen de toda la sesión y panel derecho ----------
@@ -618,7 +619,7 @@ function planFor(g) {
   if (!an) return [];
   return L.alignmentPlan(entries.filter((e) => e.group === g.key).map((e) => ({
     id: e.id, isRef: e.id === g.refId, selected: e.selected === true, analysed: e.result?.kind === 'ok',
-    lagMs: e.result?.kind === 'ok' ? L.samplesToMs(e.result.lag, an.sr) : 0, corr: e.result?.corr, offMs: effOf(e), invert: e.invert,
+    lagMs: e.result?.kind === 'ok' ? L.samplesToMs(e.result.lag, an.sr) : 0, corr: e.result?.corr, edge: e.result?.edge, offMs: effOf(e), invert: e.invert,
   })), { allowNegative: method === 'clips' });
 }
 
@@ -825,13 +826,14 @@ function paintManual() {
   }
   let hint = '';
   if (mode === 'warn') hint = t('manWarn');
+  else if (ok && !isRef(e) && e.result.edge) hint = t('edgeTip');
   else if (ok && !isRef(e) && Math.abs(effBest(e)) < L.UNRELATED) hint = t('unrelatedTip');
   else if (tgt && method === 'clips') hint = t('manClipsTip');
   else if (tgt && pos < -1e-4) hint = t('manAdvance', { ref: ref?.name ?? '—' });
   else if (tgt) hint = t('manTip');
   $('mHint').textContent = hint;
   $('mHint').title = hint;
-  $('mBest').disabled = !ok || isRef(e) || !tgt || Math.abs(effBest(e)) < L.UNRELATED;
+  $('mBest').disabled = !ok || isRef(e) || !tgt || e.result.edge || Math.abs(effBest(e)) < L.UNRELATED;
   $('mZero').disabled = !tgt || Math.abs(positionOf(e)) < 1e-4;
 }
 
@@ -843,7 +845,7 @@ async function manualBest() {
   const an = g.analysis;
   const plan = L.alignmentPlan(entries.filter((x) => x.group === g.key).map((x) => ({
     id: x.id, isRef: x.id === g.refId, selected: x.id === e.id, analysed: x.result?.kind === 'ok',
-    lagMs: x.result?.kind === 'ok' ? L.samplesToMs(x.result.lag, an.sr) : 0, corr: x.result?.corr, offMs: effOf(x), invert: x.invert,
+    lagMs: x.result?.kind === 'ok' ? L.samplesToMs(x.result.lag, an.sr) : 0, corr: x.result?.corr, edge: x.result?.edge, offMs: effOf(x), invert: x.invert,
   })), { allowNegative: method === 'clips' });
   if (!plan.length) { setStatus(() => t('msgNothing')); return; }
   if (plan.length > 1 && !(await confirmPlan([{ g, plan }]))) return; // también mueve otras pistas: confirmar

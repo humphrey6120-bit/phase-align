@@ -1,7 +1,7 @@
 {
-  "name": "phase_align",
+  "name": "phase-align",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Phase Align, a LUNA Add On built with @uaudio/luna-builder-sdk",
   "scripts": {

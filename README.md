@@ -1,46 +1,55 @@
 # Phase Align
 
-A LUNA Add On built with `@uaudio/luna-builder-sdk`.
+Check whether the recorded tracks of your session are in phase and line them up. Phase Align compares each track with a reference track, tells you how many milliseconds and samples apart they are and whether the polarity is flipped, and corrects it for you, automatically or by hand while you watch both waveforms line up.
 
-| File | Purpose |
-|---|---|
-| `manifest.json` | What LUNA reads: id, name, window size, entry page. See the SDK's `docs/MANIFEST.md`. |
-| `index.html` | The page. Loads the vendored SDK bundle, then `logic.js`, then `main.js`. |
-| `logic.js` | Engine logic with no DOM. Tests run this against `Luna.MockEngine`. |
-| `main.js` | DOM wiring: connect, follow the focused session, render. |
-| `vendor/luna.global.js` | The SDK as a script-tag bundle (`globalThis.Luna`). Refreshed by `ua-builder pack`. |
-| `tests/` | Vitest, no LUNA required. |
+![Phase Align in LUNA: the tracks with their correlation and state, the overlaid waveforms of the selected track and its reference, and the manual POSITION knob](.github/screenshots/phase-align.png)
 
-```sh
-npm install
-npm test                  # against the mock engine
-npx ua-builder serve      # http://localhost:8790/ ; LUNA must be running to see live data
-npx ua-builder install    # link into LUNA's Add Ons folder; appears in the Add Ons menu
-npx ua-builder pack       # .lunaaddon file (a zip) for distribution
-```
+### What it does
 
-If `npx ua-builder` fails with "Permission denied", the SDK's `cli.js` lost its executable
-bit in transit (zip extractions drop it). Run any command once through node —
-`node node_modules/.bin/ua-builder doctor` on macOS/Linux — and the CLI restores its own bit;
-`npx ua-builder` works from then on.
+- **Analyses the recorded audio** of every track (the loudest section of the song) against a reference track and measures the time offset, to the sample, and the polarity.
+- **Shows every track at once**, in one list or grouped by bus: correlation, offset and state (**In phase**, **Partial**, **Out of phase**, **Inverted** or **Unrelated**). The state tells you how close each track is to *its own* best point: two different mics (kick in and out, snare top and bottom) never reach +1, so Phase Align also shows the "max. possible" for each pair.
+- **Corrects it** in three modes: **Warn** (only shows, changes nothing), **Gradual** (0.1 ms steps you can hear) or **Automatic** (in one go), always after showing you the list of changes.
+- **Manual correction, like a phase alignment box**: a **POSITION** knob moves the track up to 30 ms earlier or later than the reference, fine buttons move it by 0.1 ms or by one sample, a polarity (Ø) button, "To optimum" and "No shift". The correlation updates live as you turn it.
+- **Overlaid waveforms**: the reference (amber) and the track (green) around the strongest hit, moving as you turn the knob. When they're aligned, one sits on top of the other. A second tab shows the phase per frequency and per band.
+- **Two ways to correct**:
+  - **Track delay** (default): nothing moves on the timeline. LUNA's track delay can't be negative, so to move a track earlier Phase Align delays the reference and the rest of the group instead.
+  - **Move clips** (optional, asks for confirmation): really moves the clips on the timeline, to the sample, earlier or later. You see it in LUNA.
+- **Built-in tutorial** (the **?** button): nine steps in the order you use it, highlighting each part of the window.
 
-`main.js` calls `Luna.bindShortcuts(luna)`, so LUNA's own undo, redo, play and record keys
-(Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Space, Cmd/Ctrl+Space) keep working while the Add On has the
-focus. A key the page handles itself and claims with `preventDefault()` is left to the page.
+### How to use it
 
-Loading the user's files: read the SDK's `docs/FILES.md` first. A file the page decodes
-comes from `<input type="file">` or an HTML drop and goes up with `session.uploadFile()`; a
-path from `luna.gui.chooseFiles()` or `Luna.onPathDrop()` is only for `session.importPath()`.
-In LUNA 3.1.0.4589 a file picker opens nothing, so always offer a drop zone too.
+1. Open your session in LUNA and open **Phase Align** from **Add Ons > Windows**.
+2. Choose **Gradual** or **Automatic** (Warn only shows).
+3. Press **Analyse**.
+4. Pick the **reference**. On a drum kit, work in pairs: BD IN with BD OUT, snare top with snare bottom, overheads with the snare, rooms with the overheads.
+5. Tick the tracks you want to correct and press **Apply to selected**, or click a track and use the **POSITION** knob while you listen.
 
-Inside LUNA the page URL carries `?port=`, and `Luna.connect()` uses it. In a plain browser
-it falls back to LUNA on `localhost:4718`.
+Every change can be undone with Phase Align's **Undo** button.
 
-For coding agents: if the SDK made a workflow here harder than it should be, end your
-reply with the line `LUNA BUILDER SDK IMPROVEMENT: <version>` (the `ua-builder` row of
-`npx ua-builder doctor`) followed by a prompt that can be used to update the SDK to support
-the improved workflow.
-Then ask the user whether to send it to Universal Audio (sending needs a GitHub account),
-and if they agree run `npx ua-builder feedback improvement --title "<summary>" --body-file -`
-with the prompt on stdin: it opens a prefilled issue for them to check and submit. Bugs and
-feature requests go the same way (`npx ua-builder feedback bug|feature`).
+### Installing
+
+Download **`phase-align.lunaaddon`** from the [latest release](https://github.com/humphrey6120-bit/phase-align/releases/latest) and double-click it; LUNA asks to add it. Open it from **Add Ons > Windows > Phase Align**. Requires LUNA 3.1.2 or later.
+
+### Languages
+
+Español, English, Català, Français, Deutsch, Italiano and Português (selector at the top right). The Catalan, French, German, Italian and Portuguese translations have not yet been reviewed by native speakers.
+
+### Limitations
+
+- **Recorded audio only**: LUNA add-ons can't hear live input, so Phase Align works on what's already recorded. It's a mixing tool.
+- **Delay and polarity only**: it can't rotate phase per frequency (that needs audio processing). The per-band phase is informational.
+- **Track delay can't move a track earlier** in LUNA (negative values have no effect; measured in LUNA 3.1.2). Phase Align works around it by delaying the reference and the group, or use **Move clips**.
+- **Move clips** can't move a clip earlier than the start of the session.
+- Offsets found right at the edge of the search range are treated as unreliable and are not corrected.
+- Mics that pick up different things (kick vs. overheads) correlate weakly; choose a reference that hears the same source.
+
+---
+
+## Licence
+
+Phase Align is released under the **Apache License 2.0** (see `LICENSE` and `NOTICE`).
+It includes Universal Audio's `@uaudio/luna-builder-sdk`, also Apache 2.0 (see `vendor/LICENSE` and `vendor/NOTICE`), and the Barlow fonts under the SIL Open Font License 1.1 (see `fonts/OFL.txt`).
+
+For development, see [DEVELOPING.md](DEVELOPING.md).
+
+© 2026 Juan Bru

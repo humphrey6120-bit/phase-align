@@ -1467,3 +1467,27 @@ I18N.add({
     "tour9B": "«Aplicar às selecionadas» corrige as faixas marcadas (antes mostra a lista de alterações). «Desfazer» anula a última alteração do Phase Align. Pode voltar a ver este tutorial com o botão ?."
   }
 });
+
+I18N.add({
+  "es": {
+    "edgeTip": "El desfase encontrado está en el borde del rango de búsqueda: no es fiable y no se corrige. Prueba otra referencia (por parejas) o un rango mayor."
+  },
+  "en": {
+    "edgeTip": "The offset found sits at the edge of the search range: it isn’t reliable and won’t be corrected. Try another reference (in pairs) or a wider range."
+  },
+  "ca": {
+    "edgeTip": "El desfasament trobat és a la vora del rang de cerca: no és fiable i no es corregeix. Prova una altra referència (per parelles) o un rang més gran."
+  },
+  "fr": {
+    "edgeTip": "Le décalage trouvé est au bord de la plage de recherche : il n’est pas fiable et ne sera pas corrigé. Essayez une autre référence (par paires) ou une plage plus large."
+  },
+  "de": {
+    "edgeTip": "Der gefundene Versatz liegt am Rand des Suchbereichs: nicht zuverlässig, wird nicht korrigiert. Versuche eine andere Referenz (paarweise) oder einen größeren Bereich."
+  },
+  "it": {
+    "edgeTip": "Lo sfasamento trovato è al limite dell’intervallo di ricerca: non è affidabile e non viene corretto. Prova un altro riferimento (a coppie) o un intervallo più ampio."
+  },
+  "pt": {
+    "edgeTip": "O desfasamento encontrado está no limite do intervalo de procura: não é fiável e não é corrigido. Experimente outra referência (aos pares) ou um intervalo maior."
+  }
+});

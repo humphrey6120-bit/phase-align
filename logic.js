@@ -119,7 +119,7 @@ const AddOnLogic = {
         const y0 = Math.abs(atG(best.lag - 1)), y1 = Math.abs(best.corr), y2 = Math.abs(atG(best.lag + 1));
         const den = y0 - 2 * y1 + y2;
         const frac = Number.isFinite(den) && den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (y0 - y2)) / den)) : 0;
-        return { lag: best.lag, lagFrac: best.lag + frac, corr: best.corr, method: 'gcc' };
+        return { lag: best.lag, lagFrac: best.lag + frac, corr: best.corr, method: 'gcc', edge: AddOnLogic.atEdge(best.lag, margin) };
       }
     }
     const f = Math.max(1, Math.round(sampleRate / 24000));
@@ -154,7 +154,12 @@ const AddOnLogic = {
     const y0 = Math.abs(at(best.lag - 1)), y1 = Math.abs(best.corr), y2 = Math.abs(at(best.lag + 1));
     const den = y0 - 2 * y1 + y2;
     const frac = Number.isFinite(den) && den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (y0 - y2)) / den)) : 0;
-    return { lag: best.lag, lagFrac: best.lag + frac, corr: best.corr };
+    return { lag: best.lag, lagFrac: best.lag + frac, corr: best.corr, edge: AddOnLogic.atEdge(best.lag, margin) };
+  },
+
+  /** Un pico pegado al borde de la búsqueda casi nunca es real (el de verdad está fuera o no hay): no se aplica. */
+  atEdge(lag, margin) {
+    return Math.abs(lag) >= margin - Math.max(2, Math.round(margin * 0.02));
   },
 
   // ---------- Espectro cruzado ----------
@@ -311,7 +316,7 @@ const AddOnLogic = {
     if (!ref) return [];
     const target = new Map(); // id -> { offMs, invert }
     for (const r of rows) {
-      if (r.isRef || !r.analysed || !r.selected || !Number.isFinite(r.corr) || Math.abs(r.corr) < AddOnLogic.UNRELATED) continue;
+      if (r.isRef || !r.analysed || !r.selected || r.edge || !Number.isFinite(r.corr) || Math.abs(r.corr) < AddOnLogic.UNRELATED) continue;
       target.set(r.id, { offMs: ref.offMs - r.lagMs, invert: (r.corr < 0) !== ref.invert });
     }
     if (!target.size) return [];

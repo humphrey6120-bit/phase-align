@@ -297,4 +297,15 @@ describe('Grupos por bus y referencia automática', () => {
     expect(L.alignmentPlan(rows, { allowNegative: true })).toEqual([{ id: 'oh', offMs: -3, invert: false }]);
     expect(L.alignmentPlan(rows).map((p) => p.id).sort()).toEqual(['kick', 'sn']);
   });
+
+  it('un desfase en el borde del rango no se aplica (fue lo que retrasó toda una sesión 30 ms)', () => {
+    expect(L.atEdge(1323, 1323)).toBe(true);
+    expect(L.atEdge(-1300, 1323)).toBe(true);
+    expect(L.atEdge(400, 1323)).toBe(false);
+    const rows = [
+      { id: 'kick', isRef: true, analysed: true, lagMs: 0, corr: 1, offMs: 0, invert: false },
+      { id: 'room', selected: true, analysed: true, lagMs: -30, corr: 0.3, edge: true, offMs: 0, invert: false },
+    ];
+    expect(L.alignmentPlan(rows)).toEqual([]);
+  });
 });

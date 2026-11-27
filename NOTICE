@@ -1,0 +1,11 @@
+Phase Align
+Copyright 2026 Juan Bru
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes @uaudio/luna-builder-sdk, Copyright 2026 Universal Audio, Inc.,
+licensed under the Apache License, Version 2.0 (see vendor/LICENSE and vendor/NOTICE).
+
+This product includes the Barlow and Barlow Condensed fonts, Copyright 2017 The Barlow
+Project Authors (https://github.com/jpt/barlow), licensed under the SIL Open Font License,
+Version 1.1 (see fonts/OFL.txt).
