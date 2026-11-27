@@ -104,9 +104,10 @@
     .manual.off .mknob, .manual.off .mbtns, .manual.off .mside { opacity: .35; pointer-events: none; }
     .mside { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; flex-shrink: 0; }
     .mside .pol { width: 38px; }
+    .mmax { font-size: 10px; color: var(--dim); white-space: nowrap; margin-top: -3px; }
     #mCorr { font: 700 24px var(--cond); line-height: 1; }
     #mCorr.c-inPhase { color: var(--green); } #mCorr.c-partial { color: var(--partial); } #mCorr.c-outOfPhase, #mCorr.c-inverted { color: var(--red); }
-    .mres { font-size: 11px; color: #b9b9bd; font-variant-numeric: tabular-nums; }
+    .mres { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #b9b9bd; font-variant-numeric: tabular-nums; }
     .mbtns { display: flex; gap: 6px; } .mbtns .btn { flex: 1; padding: 7px 6px; font-size: 11.5px; }
     .mhint { font-size: 10.5px; color: var(--dim); line-height: 1.3; min-height: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
@@ -179,7 +180,7 @@
           <div class="mfine" id="mFine"><span class="lbl" data-i18n="knobFine"></span><div class="fgrid"><button data-dir="-1" data-unit="ms"></button><button data-dir="1" data-unit="ms"></button><button data-dir="-1" data-unit="smp"></button><button data-dir="1" data-unit="smp"></button></div></div>
           <div class="mside">
             <span class="lbl" data-i18n="manCorr"></span>
-            <div id="mCorr" class="c-none">–</div>
+            <div id="mCorr" class="c-none">–</div><div id="mMax" class="mmax"></div>
             <button class="pol" id="mPol">+</button>
           </div>
         </div>
@@ -204,10 +205,10 @@
     <div class="acts"><button class="btn" id="confCancel" data-i18n="confCancel"></button><button class="btn" id="confOk" data-i18n="confOk" style="background:linear-gradient(#6fcf97,#4fa978);color:#0c1a12"></button></div>
   </dialog>
 
-  <script src="vendor/luna.global.js?v=0.3.1"></script>
-  <script src="i18n.js?v=0.3.1"></script>
-  <script src="strings.js?v=0.3.1"></script>
-  <script src="logic.js?v=0.3.1"></script>
-  <script src="main.js?v=0.3.1"></script>
+  <script src="vendor/luna.global.js?v=0.3.2"></script>
+  <script src="i18n.js?v=0.3.2"></script>
+  <script src="strings.js?v=0.3.2"></script>
+  <script src="logic.js?v=0.3.2"></script>
+  <script src="main.js?v=0.3.2"></script>
 </body>
 </html>

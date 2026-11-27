@@ -1124,3 +1124,51 @@ I18N.add({
     "manRefNote": "É a referência: as outras movem-se em relação a ela. Escolha outra faixa para a mover."
   }
 });
+
+// 0.3.2: estado según el mejor punto de cada pista.
+I18N.add({
+  "es": {
+    "manMax": "máx. posible {c}",
+    "manMaxTip": "Lo máximo que se parecen estas dos pistas. Micros distintos (bombo dentro y fuera, caja arriba y abajo) nunca llegan a +1: la pista está bien cuando CORR. AHORA llega a este valor.",
+    "gTip": "Media de lo que suena ahora. Micros distintos nunca llegan a +1; el color indica si cada pista está en su mejor punto."
+  },
+  "en": {
+    "manMax": "max. possible {c}",
+    "manMaxTip": "The most these two tracks can resemble each other. Different mics (kick in and out, snare top and bottom) never reach +1: the track is right when CORR. NOW reaches this value.",
+    "gTip": "Average of what plays now. Different mics never reach +1; the colour shows whether each track is at its best point."
+  },
+  "ca": {
+    "manMax": "màx. possible {c}",
+    "manMaxTip": "El màxim que s'assemblen aquestes dues pistes. Micros diferents (bombo dins i fora, caixa a dalt i a baix) mai arriben a +1: la pista està bé quan CORR. ARA arriba a aquest valor.",
+    "gTip": "Mitjana del que sona ara. Micros diferents mai arriben a +1; el color indica si cada pista és al seu millor punt."
+  },
+  "fr": {
+    "manMax": "max. possible {c}",
+    "manMaxTip": "Le maximum de ressemblance entre ces deux pistes. Des micros différents (grosse caisse dedans et dehors, caisse claire dessus et dessous) n’atteignent jamais +1 : la piste est bonne quand CORR. ACTUELLE atteint cette valeur.",
+    "gTip": "Moyenne de ce qui sonne maintenant. Des micros différents n’atteignent jamais +1 ; la couleur indique si chaque piste est à son meilleur point."
+  },
+  "de": {
+    "manMax": "max. möglich {c}",
+    "manMaxTip": "So ähnlich können sich diese zwei Spuren höchstens sein. Verschiedene Mikros (Kick innen und außen, Snare oben und unten) erreichen nie +1: Die Spur stimmt, wenn KORR. JETZT diesen Wert erreicht.",
+    "gTip": "Mittelwert dessen, was jetzt klingt. Verschiedene Mikros erreichen nie +1; die Farbe zeigt, ob jede Spur an ihrem besten Punkt ist."
+  },
+  "it": {
+    "manMax": "max. possibile {c}",
+    "manMaxTip": "Il massimo che queste due tracce si somigliano. Microfoni diversi (cassa dentro e fuori, rullante sopra e sotto) non arrivano mai a +1: la traccia è a posto quando CORR. ORA raggiunge questo valore.",
+    "gTip": "Media di ciò che suona ora. Microfoni diversi non arrivano mai a +1; il colore indica se ogni traccia è nel suo punto migliore."
+  },
+  "pt": {
+    "manMax": "máx. possível {c}",
+    "manMaxTip": "O máximo que estas duas faixas se parecem. Microfones diferentes (bombo dentro e fora, tarola em cima e em baixo) nunca chegam a +1: a faixa está bem quando CORR. AGORA chega a este valor.",
+    "gTip": "Média do que soa agora. Microfones diferentes nunca chegam a +1; a cor indica se cada faixa está no seu melhor ponto."
+  }
+});
+I18N.add({
+  es: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'grupo' : 'grupos'} · ${p.n} pistas analizadas` },
+  en: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'group' : 'groups'} · ${p.n} tracks analysed` },
+  ca: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'grup' : 'grups'} · ${p.n} pistes analitzades` },
+  fr: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'groupe' : 'groupes'} · ${p.n} pistes analysées` },
+  de: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'Gruppe' : 'Gruppen'} · ${p.n} Spuren analysiert` },
+  it: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'gruppo' : 'gruppi'} · ${p.n} tracce analizzate` },
+  pt: { subGroups: (p) => `${p.g} ${p.g == 1 ? 'grupo' : 'grupos'} · ${p.n} faixas analisadas` },
+});

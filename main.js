@@ -31,7 +31,7 @@ let mode = store.get('mode', 'warn');
 let rangeMs = Number(store.get('range', 0)); // 0 = automático (±30 ms)
 let view = store.get('view', 'all');           // 'all': todas las pistas en una lista · 'bus': agrupadas por bus
 let windowS = Number(store.get('window', 10));
-let tolerance = Number(store.get('tol', 30));
+let tolerance = [15, 20, 30, 45, 60].reduce((a, b) => (Math.abs(b - Number(store.get('tol', 30))) < Math.abs(a - Number(store.get('tol', 30))) ? b : a));
 let speedMs = Number(store.get('speed', 120));
 
 const setStatus = (fn) => { statusFn = fn; $('status').textContent = fn(); };
@@ -231,7 +231,7 @@ async function analyze() {
           .map((e) => ({ id: e.id, lagMs: L.samplesToMs(e.result.lagFrac, g.analysis.sr), corr: e.result.corr })));
         if (earlier) { g.refId = earlier; progress.n += members.length; await analyzeGroup(g); }
       }
-      for (const e of entries) if (e.group === g.key && e.selected === undefined && e.result?.kind === 'ok' && !isRef(e)) e.selected = ['partial', 'outOfPhase', 'inverted'].includes(L.status(effBest(e)));
+      for (const e of entries) if (e.group === g.key && e.selected === undefined && e.result?.kind === 'ok' && !isRef(e)) { updateNow(e); e.selected = ['partial', 'outOfPhase', 'inverted'].includes(stateOf(e)); }
     }
     for (const e of entries) updateNow(e);
     if (!byId(focusId) || isRef(byId(focusId))) focusId = entries.find((e) => !isRef(e) && e.result?.kind === 'ok' && Math.abs(effBest(e)) >= L.UNRELATED)?.id ?? null;
@@ -279,7 +279,7 @@ function stateOf(e) {
   const r = e.result;
   if (!r) return 'notAnalysed';
   if (r.kind !== 'ok') return { noAudio: 'noAudio', error: 'noAudio', stretched: 'stretched', noSignal: 'noSignal', alone: 'alone', noRef: 'noAudio' }[r.kind] ?? 'noAudio';
-  return L.status(effBest(e));
+  return L.alignState(effBest(e), e.corrNow);
 }
 const STATE_TEXT = { ref: 'stRef', inPhase: 'stInPhase', partial: 'stPartial', outOfPhase: 'stOut', inverted: 'stInverted', unrelated: 'stUnrelated', noSignal: 'stNoSignal', notAnalysed: 'stNotAnalysed', noAudio: 'stNoAudio', stretched: 'stStretched', alone: 'stAlone' };
 const STATE_CLASS = { ref: 'c-ref', inPhase: 'c-inPhase', partial: 'c-partial', outOfPhase: 'c-outOfPhase', inverted: 'c-inverted' };
@@ -344,7 +344,9 @@ function paintGroupHeader(g) {
   const gc = corrs.length ? corrs.reduce((a, b) => a + b, 0) / corrs.length : NaN;
   const gcEl = head.querySelector('.gcorr');
   gcEl.textContent = Number.isFinite(gc) ? t('grpCorr', { c: signed(gc) }) : '';
-  gcEl.className = `gcorr ${Number.isFinite(gc) ? STATE_CLASS[L.status(gc)] ?? '' : ''}`;
+  const gst = members.filter((e) => !isRef(e) && e.result?.kind === 'ok').map(stateOf);
+  const gs = gst.some((x) => x === 'outOfPhase' || x === 'inverted') ? 'outOfPhase' : gst.includes('partial') ? 'partial' : 'inPhase';
+  gcEl.className = `gcorr ${Number.isFinite(gc) ? STATE_CLASS[gs] ?? '' : ''}`;
   head.querySelector('.gnote').textContent = members.some((e) => e.result?.kind === 'alone') ? t('grpAlone') : t('grpTracks', { n: members.length });
 }
 
@@ -366,7 +368,7 @@ function paintRow(e) {
   const c = ref ? 1 : e.corrNow;
   const bar = row.querySelector('.cbar i');
   const v = ok && Number.isFinite(c) ? Math.max(-1, Math.min(1, c)) : 0;
-  const s = ref ? 'ref' : st === 'unrelated' ? 'unrelated' : L.status(c);
+  const s = ref ? 'ref' : st;
   bar.style.left = v >= 0 ? '50%' : `${50 + 50 * v}%`;
   bar.style.width = `${50 * Math.abs(v)}%`;
   bar.style.transform = 'none';
@@ -393,7 +395,7 @@ function paintRow(e) {
 
 // ---------- Resumen de toda la sesión y panel derecho ----------
 function paintSummary() {
-  const states = entries.filter((e) => !isRef(e) && e.result?.kind === 'ok').map((e) => L.status(effBest(e)));
+  const states = entries.filter((e) => !isRef(e) && e.result?.kind === 'ok').map((e) => stateOf(e));
   const c = L.countStatuses(states);
   const box = $('summary');
   box.innerHTML = '';
@@ -410,8 +412,10 @@ function paintSummary() {
   const g = L.globalCorrelation(rows);
   const el = $('gval');
   if (!Number.isFinite(g)) { el.textContent = '–'; el.className = 'c-none'; $('gsum').textContent = t('gNone'); return; }
-  const s = L.status(g);
+  // El color dice si cada pista está en su mejor punto (los micros distintos nunca llegan a +1).
+  const s = c.outOfPhase + c.inverted ? 'outOfPhase' : c.partial ? 'partial' : 'inPhase';
   el.textContent = fmt(g);
+  el.title = t('gTip');
   el.className = STATE_CLASS[s] ?? 'c-none';
   $('gsum').textContent = t('gSummary', { state: t({ inPhase: 'gInPhase', partial: 'gPartial' }[s] ?? 'gOut'), n: c.outOfPhase + c.inverted });
 }
@@ -646,12 +650,15 @@ function paintManual() {
   const ref = e && refOf(e);
   if (ok && !isRef(e)) {
     corrEl.textContent = signed(e.corrNow);
-    corrEl.className = Math.abs(effBest(e)) < L.UNRELATED ? 'c-none' : (STATE_CLASS[L.status(e.corrNow)] ?? 'c-none');
+    corrEl.className = STATE_CLASS[L.alignState(effBest(e), e.corrNow)] ?? 'c-none';
     const res = residualMs(e);
     $('mRes').textContent = t('manResidual', { ref: ref?.name ?? '—', ms: signed(res), smp: Math.round(L.msToSamples(res, sr)) });
+    $('mMax').textContent = t('manMax', { c: signed(effBest(e)) });
+    $('mMax').title = t('manMaxTip');
   } else {
     corrEl.textContent = '–';
     corrEl.className = 'c-none';
+    $('mMax').textContent = '';
     $('mRes').textContent = e && isRef(e) ? t('manRefNote') : '';
   }
   let hint = '';

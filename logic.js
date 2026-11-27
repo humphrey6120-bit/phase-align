@@ -263,6 +263,21 @@ const AddOnLogic = {
     return 'outOfPhase';
   },
 
+  /**
+   * Estado de una pista según lo cerca que está de SU mejor punto (no según cuánto se parecen los micros:
+   * un bombo dentro y uno fuera pueden parecerse poco y aun así estar perfectamente alineados).
+   * best: correlación óptima con las polaridades actuales · now: correlación con los retardos actuales.
+   */
+  alignState(best, now) {
+    if (!Number.isFinite(best) || !Number.isFinite(now)) return 'noSignal';
+    if (Math.abs(best) < AddOnLogic.UNRELATED) return 'unrelated';
+    if (best < 0) return 'inverted';            // la polaridad está al revés: Ø la arregla
+    const q = now / best;                       // 1 = en su mejor punto
+    if (q >= 0.9) return 'inPhase';
+    if (q >= 0.5) return 'partial';
+    return 'outOfPhase';
+  },
+
   /** Correlación global: media de la correlación actual de las pistas analizadas (sin la referencia). */
   globalCorrelation(rows) {
     const v = rows.filter((r) => !r.isRef && Number.isFinite(r.corrNow) && !(Math.abs(r.corrBest ?? r.corrNow) < AddOnLogic.UNRELATED)).map((r) => r.corrNow);

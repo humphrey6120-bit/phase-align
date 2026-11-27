@@ -279,4 +279,12 @@ describe('Grupos por bus y referencia automática', () => {
     expect(fin).toEqual([0, 0, 0.5]);
     expect(L.positionPlan(tr, 'kick', 'kick', 5)).toEqual([]);
   });
+
+  it('estado según el mejor punto de cada pista: bombo dentro/fuera con poco parecido puede estar EN FASE', () => {
+    expect(L.alignState(0.28, 0.28)).toBe('inPhase');
+    expect(L.alignState(0.28, 0.2)).toBe('partial');
+    expect(L.alignState(0.28, -0.05)).toBe('outOfPhase');
+    expect(L.alignState(-0.6, -0.6)).toBe('inverted');
+    expect(L.alignState(0.05, 0.05)).toBe('unrelated');
+  });
 });
