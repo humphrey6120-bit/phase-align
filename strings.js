@@ -984,3 +984,143 @@ I18N.add({
     "infoShort": "Apenas informativo: a fase por banda não é corrigida pelo add-on."
   }
 });
+
+I18N.add({
+  "es": {
+    "viewAll": "Todas",
+    "viewBus": "Por buses",
+    "allTracks": "Todas las pistas"
+  },
+  "en": {
+    "viewAll": "All",
+    "viewBus": "By bus",
+    "allTracks": "All tracks"
+  },
+  "ca": {
+    "viewAll": "Totes",
+    "viewBus": "Per busos",
+    "allTracks": "Totes les pistes"
+  },
+  "fr": {
+    "viewAll": "Toutes",
+    "viewBus": "Par bus",
+    "allTracks": "Toutes les pistes"
+  },
+  "de": {
+    "viewAll": "Alle",
+    "viewBus": "Nach Bus",
+    "allTracks": "Alle Spuren"
+  },
+  "it": {
+    "viewAll": "Tutte",
+    "viewBus": "Per bus",
+    "allTracks": "Tutte le tracce"
+  },
+  "pt": {
+    "viewAll": "Todas",
+    "viewBus": "Por bus",
+    "allTracks": "Todas as faixas"
+  }
+});
+
+// 0.3.1: mando POSICIÓN bipolar (LUNA no admite retardos negativos).
+I18N.add({
+  "es": {
+    "knobPos": "POSICIÓN",
+    "knobFine": "AJUSTE FINO",
+    "dirEarly": "◂ antes",
+    "dirLate": "después ▸",
+    "manPosVal": "{ms} ms · {smp} muestras",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} muestra",
+    "manZero": "Sin desplazar",
+    "msgZero": "{track}: sin desplazar.",
+    "manTip": "Gira (arrastra arriba/abajo) hasta que CORR. AHORA esté lo más alta posible. Mayúsculas: muestra a muestra. Doble clic: 0. Lo oyes en LUNA.",
+    "manAdvance": "Para adelantar la pista, Phase Align retrasa {ref} y el resto del grupo (LUNA no admite retardos negativos).",
+    "manRefNote": "Es la referencia: las demás se mueven respecto a ella. Elige otra pista para moverla."
+  },
+  "en": {
+    "knobPos": "POSITION",
+    "knobFine": "FINE TUNE",
+    "dirEarly": "◂ earlier",
+    "dirLate": "later ▸",
+    "manPosVal": "{ms} ms · {smp} samples",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} sample",
+    "manZero": "No shift",
+    "msgZero": "{track}: no shift.",
+    "manTip": "Turn it (drag up/down) until CORR. NOW is as high as possible. Shift: sample by sample. Double-click: 0. You hear it in LUNA.",
+    "manAdvance": "To move the track earlier, Phase Align delays {ref} and the rest of the group (LUNA doesn’t accept negative delays).",
+    "manRefNote": "This is the reference: the others move relative to it. Pick another track to move it."
+  },
+  "ca": {
+    "knobPos": "POSICIÓ",
+    "knobFine": "AJUST FI",
+    "dirEarly": "◂ abans",
+    "dirLate": "després ▸",
+    "manPosVal": "{ms} ms · {smp} mostres",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} mostra",
+    "manZero": "Sense desplaçar",
+    "msgZero": "{track}: sense desplaçar.",
+    "manTip": "Gira (arrossega amunt/avall) fins que CORR. ARA sigui tan alta com puguis. Majúscules: mostra a mostra. Doble clic: 0. Ho sents a LUNA.",
+    "manAdvance": "Per avançar la pista, Phase Align retarda {ref} i la resta del grup (LUNA no admet retards negatius).",
+    "manRefNote": "És la referència: les altres es mouen respecte a ella. Tria una altra pista per moure-la."
+  },
+  "fr": {
+    "knobPos": "POSITION",
+    "knobFine": "RÉGLAGE FIN",
+    "dirEarly": "◂ avant",
+    "dirLate": "après ▸",
+    "manPosVal": "{ms} ms · {smp} éch.",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} éch.",
+    "manZero": "Sans décalage",
+    "msgZero": "{track} : sans décalage.",
+    "manTip": "Tournez (glissez haut/bas) jusqu’à ce que CORR. ACTUELLE soit la plus haute possible. Maj : échantillon par échantillon. Double clic : 0. Vous l’entendez dans LUNA.",
+    "manAdvance": "Pour avancer la piste, Phase Align retarde {ref} et le reste du groupe (LUNA n’accepte pas les retards négatifs).",
+    "manRefNote": "C’est la référence : les autres bougent par rapport à elle. Choisissez une autre piste pour la déplacer."
+  },
+  "de": {
+    "knobPos": "POSITION",
+    "knobFine": "FEINEINSTELLUNG",
+    "dirEarly": "◂ früher",
+    "dirLate": "später ▸",
+    "manPosVal": "{ms} ms · {smp} Samples",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} Sample",
+    "manZero": "Kein Versatz",
+    "msgZero": "{track}: kein Versatz.",
+    "manTip": "Drehen (nach oben/unten ziehen), bis KORR. JETZT so hoch wie möglich ist. Umschalt: Sample für Sample. Doppelklick: 0. Du hörst es in LUNA.",
+    "manAdvance": "Um die Spur früher zu machen, verzögert Phase Align {ref} und den Rest der Gruppe (LUNA akzeptiert keine negativen Verzögerungen).",
+    "manRefNote": "Das ist die Referenz: die anderen bewegen sich relativ zu ihr. Wähle eine andere Spur, um sie zu verschieben."
+  },
+  "it": {
+    "knobPos": "POSIZIONE",
+    "knobFine": "REGOLAZIONE FINE",
+    "dirEarly": "◂ prima",
+    "dirLate": "dopo ▸",
+    "manPosVal": "{ms} ms · {smp} campioni",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} camp.",
+    "manZero": "Nessuno spostamento",
+    "msgZero": "{track}: nessuno spostamento.",
+    "manTip": "Gira (trascina su/giù) finché CORR. ORA è la più alta possibile. Maiusc: campione per campione. Doppio clic: 0. Lo senti in LUNA.",
+    "manAdvance": "Per anticipare la traccia, Phase Align ritarda {ref} e il resto del gruppo (LUNA non accetta ritardi negativi).",
+    "manRefNote": "È il riferimento: le altre si muovono rispetto a esso. Scegli un’altra traccia per spostarla."
+  },
+  "pt": {
+    "knobPos": "POSIÇÃO",
+    "knobFine": "AJUSTE FINO",
+    "dirEarly": "◂ antes",
+    "dirLate": "depois ▸",
+    "manPosVal": "{ms} ms · {smp} amostras",
+    "fineMs": "{v} ms",
+    "fineSmp": "{v} amostra",
+    "manZero": "Sem deslocar",
+    "msgZero": "{track}: sem deslocar.",
+    "manTip": "Rode (arraste para cima/baixo) até CORR. AGORA ficar o mais alta possível. Shift: amostra a amostra. Duplo clique: 0. Ouve-o no LUNA.",
+    "manAdvance": "Para adiantar a faixa, o Phase Align atrasa {ref} e o resto do grupo (o LUNA não aceita atrasos negativos).",
+    "manRefNote": "É a referência: as outras movem-se em relação a ela. Escolha outra faixa para a mover."
+  }
+});

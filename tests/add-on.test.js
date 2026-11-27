@@ -265,5 +265,18 @@ describe('Grupos por bus y referencia automática', () => {
   it('resumen de toda la sesión', () => {
     expect(L.countStatuses(['inPhase', 'inPhase', 'partial', 'inverted', 'unrelated', 'noSignal'])).toEqual({ inPhase: 2, partial: 1, outOfPhase: 0, inverted: 1, unrelated: 1 });
   });
-});
 
+  it('mando POSICIÓN: retrasa sin tocar a nadie, y para adelantar retrasa el grupo (LUNA no admite retardos negativos)', () => {
+    const tr = [{ id: 'kick', offMs: 0 }, { id: 'oh', offMs: 0 }, { id: 'sn', offMs: 0.5 }];
+    expect(L.positionPlan(tr, 'oh', 'kick', 2)).toEqual([{ id: 'oh', offMs: 2 }]);
+    // adelantar el overhead 3 ms: la referencia y la caja se retrasan 3 ms, el overhead queda a 0
+    const adv = L.positionPlan(tr, 'oh', 'kick', -3);
+    expect(adv).toEqual([{ id: 'kick', offMs: 3 }, { id: 'sn', offMs: 3.5 }]);
+    // volver a 0 desde ahí: se deshace el desplazamiento del grupo
+    const now = tr.map((t) => ({ ...t, offMs: adv.find((a) => a.id === t.id)?.offMs ?? t.offMs }));
+    const back = L.positionPlan(now, 'oh', 'kick', 0);
+    const fin = now.map((t) => back.find((b) => b.id === t.id)?.offMs ?? t.offMs);
+    expect(fin).toEqual([0, 0, 0.5]);
+    expect(L.positionPlan(tr, 'kick', 'kick', 5)).toEqual([]);
+  });
+});

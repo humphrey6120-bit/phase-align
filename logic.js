@@ -460,6 +460,26 @@ const AddOnLogic = {
     }
     return out;
   },
+
+  /** Rango del mando POSICIÓN (ms a cada lado de la referencia). */
+  POSITION_MS: 30,
+
+  /**
+   * Retardos para que la pista `id` quede `posMs` respecto a la referencia `refId` (positivo = más tarde).
+   * LUNA no adelanta con retardos negativos (medido: −5 ms no cambia la mezcla, +5 ms la retrasa 5,01 ms),
+   * así que para adelantar se retrasa todo el grupo y la pista más adelantada queda a 0.
+   * `tracks`: [{ id, offMs }] del grupo (solo las que tienen retardo). Devuelve [{ id, offMs }] solo de las que cambian.
+   */
+  positionPlan(tracks, id, refId, posMs) {
+    const ref = tracks.find((t) => t.id === refId);
+    if (!ref || id === refId || !tracks.some((t) => t.id === id)) return [];
+    const next = new Map(tracks.map((t) => [t.id, t.offMs]));
+    next.set(id, ref.offMs + posMs);
+    const min = Math.min(...next.values());
+    if (min !== 0) for (const [k, v] of next) next.set(k, v - min); // sin negativos y sin retardo de más
+    const r4 = (v) => Math.round(v * 10000) / 10000;
+    return tracks.filter((t) => Math.abs(next.get(t.id) - t.offMs) > 1e-4).map((t) => ({ id: t.id, offMs: r4(Math.max(0, next.get(t.id))) }));
+  },
 };
 
 globalThis.AddOnLogic = AddOnLogic;
