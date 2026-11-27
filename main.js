@@ -80,6 +80,7 @@ async function loadTracks() {
     const onCtl = () => {
       readTrackState(e);
       for (const x of entries) if (x.group === e.group) { updateNow(x); paintRow(x); }
+      if (focusId === e.id || refOf(byId(focusId)) === e) paintManual();
       paintGroupHeader(groupOf(e));
       paintSummary();
       if (focusId && byId(focusId)?.group === e.group) paintFocus();
@@ -310,7 +311,7 @@ function buildRows() {
       const row = document.createElement('div');
       row.className = 'row';
       row.innerHTML = `<input type="checkbox"><div class="name"><b></b><span></span></div><div class="cbar"><i></i></div><div class="num"></div><button class="pol"></button><div class="st"></div>`;
-      row.onclick = () => { if (e.result?.kind === 'ok' && !isRef(e)) { focusId = e.id; paintAll(); } };
+      row.onclick = () => { if (e.result?.kind === 'ok') { focusId = e.id; paintAll(); } };
       const chk = row.querySelector('input');
       chk.onclick = (ev) => { ev.stopPropagation(); e.selected = chk.checked; paintButtons(); };
       row.querySelector('.pol').onclick = (ev) => { ev.stopPropagation(); togglePolarity(e); };
@@ -436,7 +437,7 @@ function paintFocus() {
   const e = byId(focusId);
   const ok = e && e.result?.kind === 'ok' && anOf(e) && refOf(e);
   $('curveTitle').textContent = ok ? t('curveTitle', { track: e.name }) : t('curveNone');
-  const W = 280, H = 118;
+  const W = 280, H = 80;
   const xOf = (hz) => (Math.log10(hz / 20) / 3) * W;
   const yOf = (deg) => H / 2 - (deg / 180) * (H / 2 - 4);
   const tolY = Math.abs(yOf(tolerance) - yOf(0));
@@ -469,31 +470,6 @@ function paintFocus() {
   }
   svg.innerHTML = html;
 }
-
-// ---------- Mandos ----------
-function knob(el, { get, set, min, max, def, label, value }) {
-  const svg = el.querySelector('svg');
-  const paint = () => {
-    const v = get();
-    const a = -135 + ((v - min) / (max - min)) * 270;
-    const r = (deg, rad) => { const q = ((deg - 90) * Math.PI) / 180; return [26 + rad * Math.cos(q), 26 + rad * Math.sin(q)]; };
-    const [x1, y1] = r(-135, 21), [x2, y2] = r(a, 21);
-    svg.innerHTML = `<circle cx="26" cy="26" r="21" fill="none" stroke="#2a2a2e" stroke-width="3"/>`
-      + `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A21 21 0 ${a + 135 > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#e0a040" stroke-width="3" stroke-linecap="round"/>`
-      + `<circle cx="26" cy="26" r="16" style="fill:#1a1a1c;stroke:#000;stroke-width:1"/>`
-      + `<line x1="26" y1="26" x2="${r(a, 13)[0].toFixed(1)}" y2="${r(a, 13)[1].toFixed(1)}" stroke="#e0a040" stroke-width="2.4" stroke-linecap="round"/>`;
-    el.querySelector('.lbl').textContent = label();
-    el.querySelector('.v').textContent = value();
-  };
-  let drag = null;
-  el.onpointerdown = (ev) => { drag = { y: ev.clientY, v: get() }; el.setPointerCapture(ev.pointerId); };
-  el.onpointermove = (ev) => { if (!drag) return; const v = Math.round(Math.max(min, Math.min(max, drag.v + ((drag.y - ev.clientY) / 150) * (max - min)))); if (v !== get()) { set(v); paint(); } };
-  el.onpointerup = () => { drag = null; };
-  el.ondblclick = () => { set(def); paint(); };
-  return () => { el.title = t('knobTip'); paint(); };
-}
-let paintTol = () => {};
-let paintSpeed = () => {};
 
 // ---------- Botones, modos y ajustes ----------
 function planFor(g) {
@@ -533,11 +509,122 @@ function fillSettings() {
   };
   fill($('range'), [[0, t('rangeAuto', { ms: L.AUTO_RANGE_MS })], ...[2, 5, 10, 20].map((ms) => [ms, t('rangeOpt', { ms })])], rangeMs);
   fill($('window'), L.WINDOWS_S.map((s) => [s, t('windowOpt', { s })]), windowS);
+  fill($('tol'), [15, 20, 30, 45, 60].map((d) => [d, t('tolOpt', { deg: d })]), tolerance);
+  fill($('speed'), [[400, t('speedSlow')], [120, t('speedNormal')], [40, t('speedFast')]], speedMs);
   $('range').title = t('rangeTip');
   $('window').title = t('windowTip');
+  $('tol').title = t('tolTip');
+  $('speed').title = t('speedTip');
+}
+
+// ---------- Corrección manual (como un IBP: retardo a mano, con la correlación en directo) ----------
+let manualKey = '';
+let manualBinds = [];
+const COARSE_MS = 30;
+const dialSvg = (angle, color, ticks) => {
+  const r = (deg, rad) => { const q = ((deg - 90) * Math.PI) / 180; return [32 + rad * Math.cos(q), 32 + rad * Math.sin(q)]; };
+  let marks = '';
+  for (let i = 0; i <= ticks; i++) { const a = -135 + (270 * i) / ticks; const [x1, y1] = r(a, 29); const [x2, y2] = r(a, i % (ticks / 2) === 0 ? 24.5 : 26.5); marks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#55555b" stroke-width="1.2"/>`; }
+  const [x1, y1] = r(-135, 29), [x2, y2] = r(angle, 29);
+  return marks
+    + `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A29 29 0 ${angle + 135 > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`
+    + `<circle cx="32" cy="32" r="21" fill="#202024" stroke="#0a0a0b" stroke-width="1.5"/><circle cx="32" cy="32" r="17" fill="#2a2a2f"/>`
+    + `<line x1="${r(angle, 6)[0].toFixed(1)}" y1="${r(angle, 6)[1].toFixed(1)}" x2="${r(angle, 19)[0].toFixed(1)}" y2="${r(angle, 19)[1].toFixed(1)}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
+};
+
+/** Conecta los dos mandos al retardo (latency_offset) de la pista seleccionada. LUNA guarda un paso de deshacer por gesto. */
+function bindManual() {
+  const e = byId(focusId);
+  const key = `${e?.id ?? ''}|${mode}|${busy}`;
+  if (key === manualKey) return;
+  manualKey = key;
+  for (const b of manualBinds.splice(0)) { try { b.dispose(); } catch {} }
+  const can = e && e.offCtl && mode !== 'warn' && !busy;
+  $('manual').classList.toggle('off', !can);
+  if (!can) { paintManual(); return; }
+  const sr = anOf(e)?.sr ?? 48000;
+  // El control va de 0 a 1000 ms en su escala normalizada (medido en LUNA 3.1.2).
+  const coarse = $('mCoarse').querySelector('.dial');
+  const fine = $('mFine').querySelector('.dial');
+  manualBinds.push(Luna.bindDrag(coarse, e.offCtl, { label: t('knobDelay'), pixelsPerUnit: 240 / (COARSE_MS / 1000), step: 0.0001, render: () => paintManual() }));
+  manualBinds.push(Luna.bindDrag(fine, e.offCtl, { label: t('knobFine'), pixelsPerUnit: 240 / (1 / 1000), step: 1 / sr, render: () => paintManual() }));
+  coarse.title = t('manTip');
+  fine.title = t('manTip');
+  paintManual();
+}
+
+function paintManual() {
+  const e = byId(focusId);
+  const ok = e && e.result?.kind === 'ok';
+  $('manTitle').textContent = e ? t('manTitle', { track: e.name }) : t('manNone');
+  const off = e?.offCtl ? Number(e.offCtl.real.value ?? 0) || 0 : 0;
+  const sr = (e && anOf(e)?.sr) || 48000;
+  const smp = Math.round(L.msToSamples(off, sr));
+  $('mCoarse').querySelector('svg').innerHTML = dialSvg(-135 + (Math.max(0, Math.min(COARSE_MS, off)) / COARSE_MS) * 270, '#e0a040', 6);
+  $('mCoarse').querySelector('.v').textContent = t('manDelayVal', { ms: fmt(off) });
+  const frac = ((off % 1) + 1) % 1; // la parte de menos de 1 ms, en una vuelta del mando fino
+  $('mFine').querySelector('svg').innerHTML = dialSvg(-135 + frac * 270, '#d8a24a', 10);
+  $('mFine').querySelector('.v').textContent = t('manFineVal', { smp });
+  $('mPol').textContent = e?.invert ? 'Ø' : '+';
+  $('mPol').classList.toggle('inv', !!e?.invert);
+  $('mPol').title = t('polTip');
+  const corrEl = $('mCorr');
+  const ref = e && refOf(e);
+  if (ok && !isRef(e)) {
+    corrEl.textContent = signed(e.corrNow);
+    corrEl.className = Math.abs(effBest(e)) < L.UNRELATED ? 'c-none' : (STATE_CLASS[L.status(e.corrNow)] ?? 'c-none');
+    const res = residualMs(e);
+    $('mRes').textContent = t('manResidual', { ref: ref?.name ?? '—', ms: signed(res), smp: Math.round(L.msToSamples(res, sr)) });
+  } else {
+    corrEl.textContent = '–';
+    corrEl.className = 'c-none';
+    $('mRes').textContent = ok ? t('manRefNote') : '';
+  }
+  let hint = '';
+  if (mode === 'warn') hint = t('manWarn');
+  else if (ok && !isRef(e) && Math.abs(effBest(e)) < L.UNRELATED) hint = t('unrelatedTip');
+  else if (ok && !isRef(e) && residualMs(e) > 0.05 && off < 0.01) hint = t('manLate', { ms: fmt(residualMs(e)), ref: ref?.name ?? '—' });
+  else if (e) hint = t('manTip');
+  $('mHint').textContent = hint;
+  $('mHint').title = hint;
+  $('mBest').disabled = !ok || isRef(e) || Math.abs(effBest(e)) < L.UNRELATED;
+  $('mZero').disabled = !e?.offCtl || off === 0;
+}
+
+/** Lleva la pista seleccionada al punto óptimo (retardo y polaridad); si hace falta adelantarla, retrasa su grupo. */
+async function manualBest() {
+  const e = byId(focusId);
+  const g = groupOf(e);
+  if (!e || !g?.analysis || busy || mode === 'warn') return;
+  const an = g.analysis;
+  const plan = L.alignmentPlan(entries.filter((x) => x.group === g.key).map((x) => ({
+    id: x.id, isRef: x.id === g.refId, selected: x.id === e.id, analysed: x.result?.kind === 'ok',
+    lagMs: x.result?.kind === 'ok' ? L.samplesToMs(x.result.lag, an.sr) : 0, corr: x.result?.corr, offMs: x.offMs, invert: x.invert,
+  })));
+  if (!plan.length) { setStatus(() => t('msgNothing')); return; }
+  if (plan.length > 1 && !(await confirmPlan([{ g, plan }]))) return; // también mueve otras pistas: confirmar
+  undoStack.push(snapshot(plan.map((p) => p.id)));
+  try {
+    await session.transaction(t('undoName'), async () => { for (const p of plan) await setTrack(byId(p.id), p.offMs, p.invert); });
+    setStatus(() => t('msgBest', { track: e.name }));
+  } catch (err) { setStatus(() => t('msgError', { msg: err.code ?? err.message })); }
+  paintAll();
+}
+
+async function manualZero() {
+  const e = byId(focusId);
+  if (!e?.offCtl || busy || mode === 'warn') return;
+  undoStack.push(snapshot([e.id]));
+  try {
+    await session.transaction(t('undoName'), () => setTrack(e, 0, e.invert));
+    setStatus(() => t('msgZero', { track: e.name }));
+  } catch (err) { setStatus(() => t('msgError', { msg: err.code ?? err.message })); }
+  paintAll();
 }
 
 function paintAll() {
+  bindManual();
+  paintManual();
   paintHeader();
   for (const g of groups.values()) paintGroupHeader(g);
   for (const e of entries) paintRow(e);
@@ -685,11 +772,7 @@ async function connect() {
   I18N.apply();
   I18N.select($('lang'));
   fillSettings();
-  paintTol = knob($('kTol'), { get: () => tolerance, set: (v) => { tolerance = v; store.set('tol', v); paintFocus(); }, min: 10, max: 90, def: 30, label: () => t('knobTol', { deg: tolerance }), value: () => '' });
-  paintSpeed = knob($('kSpeed'), { get: () => speedMs, set: (v) => { speedMs = v; store.set('speed', v); }, min: 40, max: 400, def: 120, label: () => t('knobSpeed'), value: () => t('speedVal', { ms: speedMs }) });
-  paintTol();
-  paintSpeed();
-  I18N.onChange(() => { fillSettings(); paintTol(); paintSpeed(); if (!busy) $('analyze').textContent = t('analyze'); paintAll(); });
+  I18N.onChange(() => { fillSettings(); if (!busy) $('analyze').textContent = t('analyze'); manualKey = ''; paintAll(); });
 
   $('analyze').onclick = analyze;
   $('apply').onclick = apply;
@@ -697,6 +780,11 @@ async function connect() {
   for (const b of $('modes').querySelectorAll('button')) b.onclick = () => { mode = b.dataset.mode; store.set('mode', mode); paintAll(); };
   $('range').onchange = () => { rangeMs = Number($('range').value); store.set('range', rangeMs); };
   $('window').onchange = () => { windowS = Number($('window').value); store.set('window', windowS); };
+  $('tol').onchange = () => { tolerance = Number($('tol').value); store.set('tol', tolerance); paintFocus(); };
+  $('speed').onchange = () => { speedMs = Number($('speed').value); store.set('speed', speedMs); };
+  $('mPol').onclick = () => { const e = byId(focusId); if (e) togglePolarity(e); };
+  $('mBest').onclick = () => manualBest();
+  $('mZero').onclick = () => manualZero();
 
   paintAll();
   for (;;) {
