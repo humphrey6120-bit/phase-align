@@ -77,6 +77,7 @@
     .cbar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #55555b; }
     .cbar i { position: absolute; top: 2px; bottom: 2px; left: 50%; width: 100%; transform-origin: left center; transform: scaleX(0); border-radius: 2px; }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12.5px; } .num em { font-style: normal; color: var(--dim); }
+    .num .rel { font-weight: 700; margin-left: 3px; } .num .rel-check { color: var(--partial); } .num .rel-doubtful { color: var(--red); }
     .pol { width: 44px; height: 28px; border-radius: 4px; border: 1px solid #3a3a3e; background: #101012; font: 700 15px var(--cond); color: #cfcfd2; cursor: pointer; }
     .pol.inv { color: var(--red); border-color: var(--red); }
     .pol:disabled { cursor: default; opacity: .75; }
@@ -134,6 +135,20 @@
     #apply { background: linear-gradient(#6fcf97, #4fa978); color: #0c1a12; border-color: #5fbf8a; }
 
     dialog { background: #1c1c1f; color: var(--text); border: 1px solid #3a3a42; border-radius: 8px; padding: 18px 20px; width: 520px; }
+    dialog#low { width: 760px; max-width: calc(100vw - 30px); padding: 16px 20px; }
+    .lowsub { font-size: 12px; color: var(--dim) !important; margin: 0 0 10px !important; }
+    .lowpick { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .lowpick label { display: flex; align-items: center; gap: 7px; }
+    .lowpick select { background: #1f1f22; border: 1px solid #333338; border-radius: 4px; padding: 3px 6px; font-size: 12px; max-width: 220px; }
+    .lowv { font: 700 17px var(--cond); letter-spacing: .6px; margin: 12px 0 8px; min-height: 22px; }
+    .lowv.c-inPhase { color: var(--green); } .lowv.c-partial { color: var(--partial); } .lowv.c-outOfPhase { color: var(--red); } .lowv.c-none { color: var(--dim); }
+    .lowgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .lowgrid svg { display: block; width: 100%; height: 130px; }
+    .lowax { display: flex; justify-content: space-between; font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
+    .lowleg { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 10.5px; color: var(--dim); margin: 3px 0 2px; } .lowleg b { font-weight: 400; } .lowleg i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; } .lowleg i.dot { width: 7px; height: 7px; border-radius: 50%; vertical-align: 0; }
+    #lowCurveT, #lowHitsT { text-transform: none; letter-spacing: .6px; font-size: 11.5px; }
+    .lowadv { font-size: 12px; border-left: 2px solid var(--amber); padding-left: 8px; color: #c9c9cd; min-height: 18px; }
+    #lowBtn { margin-right: 6px; }
     dialog::backdrop { background: rgba(0, 0, 0, .6); }
     dialog h3 { margin: 0 0 8px; font: 700 18px var(--cond); letter-spacing: 1px; }
     dialog p { color: #c9c9cd; line-height: 1.4; margin: 6px 0; }
@@ -149,6 +164,7 @@
     </div>
     <div class="grow"></div>
     <button class="help" id="help" data-i18n-title="helpTip">?</button>
+    <button class="btn" id="lowBtn" data-i18n="lowBtn" data-i18n-title="lowBtnTip"></button>
     <div class="modes" id="modes">
       <button data-mode="warn" data-i18n="modeWarn"></button>
       <button data-mode="gradual" data-i18n="modeGradual"></button>
@@ -223,9 +239,31 @@
       <div class="tacts"><button class="btn skip" id="tClose" data-i18n="tourClose"></button><button class="btn" id="tPrev" data-i18n="tourPrev"></button><button class="btn" id="tNext"></button></div></div>
   </div>
 
+  <dialog id="low">
+    <h3 data-i18n="lowTitle"></h3>
+    <p class="lowsub" data-i18n="lowSub"></p>
+    <div class="lowpick">
+      <label><span class="lbl" data-i18n="lowA"></span><select id="lowA"></select></label>
+      <label><span class="lbl" data-i18n="lowB"></span><select id="lowB"></select></label>
+      <button class="btn" id="lowGo" data-i18n="lowGo"></button>
+    </div>
+    <div id="lowVerdict" class="lowv c-none"></div>
+    <div class="lowgrid">
+      <div class="curve"><div class="lbl" id="lowCurveT"></div><svg id="lowCurve" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+        <div class="lowax"><span id="lowAxL"></span><span id="lowAxM"></span><span id="lowAxR"></span></div>
+        <div class="lowleg"><span><i style="background:var(--green)"></i><b data-i18n="lowNorm"></b></span><span><i style="background:var(--red)"></i><b data-i18n="lowInv"></b></span><span><i class="dot" style="background:#e8e8ea"></i><b data-i18n="lowNow"></b></span><span><i class="dot" style="background:var(--amber)"></i><b data-i18n="lowBest"></b></span></div></div>
+      <div class="curve"><div class="lbl" id="lowHitsT"></div><svg id="lowHits" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+        <div class="lowax"><span id="lowHitsL"></span><span></span><span id="lowHitsR"></span></div>
+        <div class="lowleg"><span><i style="background:var(--green)"></i><b data-i18n="lowAdds"></b></span><span><i style="background:var(--red)"></i><b data-i18n="lowLoses"></b></span></div></div>
+    </div>
+    <p id="lowAdvice" class="lowadv"></p>
+    <div class="acts"><button class="btn" id="lowClose" data-i18n="tourClose"></button><button class="btn" id="lowApply" style="background:linear-gradient(#6fcf97,#4fa978);color:#0c1a12"></button></div>
+  </dialog>
+
   <dialog id="confClips">
     <h3 data-i18n="clipsTitle"></h3>
     <p data-i18n="clipsBody"></p>
+    <p data-i18n="clipsStartNote"></p>
     <div class="acts"><button class="btn" id="clipsCancel" data-i18n="confCancel"></button><button class="btn" id="clipsOk" data-i18n="clipsOk" style="background:linear-gradient(#e8b45c,#c98a2e);color:#1a1205"></button></div>
   </dialog>
 
@@ -237,10 +275,10 @@
     <div class="acts"><button class="btn" id="confCancel" data-i18n="confCancel"></button><button class="btn" id="confOk" data-i18n="confOk" style="background:linear-gradient(#6fcf97,#4fa978);color:#0c1a12"></button></div>
   </dialog>
 
-  <script src="vendor/luna.global.js?v=1.0.0.2"></script>
-  <script src="i18n.js?v=1.0.0.2"></script>
-  <script src="strings.js?v=1.0.0.2"></script>
-  <script src="logic.js?v=1.0.0.2"></script>
-  <script src="main.js?v=1.0.0.2"></script>
+  <script src="vendor/luna.global.js?v=1.2.0"></script>
+  <script src="i18n.js?v=1.2.0"></script>
+  <script src="strings.js?v=1.2.0"></script>
+  <script src="logic.js?v=1.2.0"></script>
+  <script src="main.js?v=1.2.0"></script>
 </body>
 </html>

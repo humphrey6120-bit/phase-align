@@ -8,9 +8,17 @@ const $ = (id) => document.getElementById(id);
 const L = AddOnLogic;
 const ID = 'com.juanbru.phasealign';
 const t = (k, p) => I18N.t(k, p);
+// Preferencias: en las de LUNA (luna.preferences, en disco en este ordenador, no dependen de la versión
+// del add-on, así que sobreviven a las actualizaciones) y en localStorage como copia rápida para pintar
+// antes de conectar. Al conectar, las de LUNA mandan; las que solo estaban en localStorage se pasan a LUNA.
+const PREF_KEYS = ['mode', 'range', 'view', 'window', 'tol', 'speed', 'method', 'tab', 'tourSeen', 'lang'];
+let prefs = null; // luna.preferences.context(ID), cuando hay conexión
 const store = {
   get(k, d) { try { return localStorage.getItem(`${ID}.${k}`) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(`${ID}.${k}`, String(v)); } catch {} },
+  set(k, v) {
+    try { localStorage.setItem(`${ID}.${k}`, String(v)); } catch {}
+    if (prefs && PREF_KEYS.includes(k)) prefs.set(k, String(v)).catch(() => {});
+  },
 };
 const fmt = (x, d = 2) => {
   if (!Number.isFinite(x)) return '–';
@@ -47,6 +55,7 @@ const effRange = () => rangeMs || L.AUTO_RANGE_MS;
 let method = store.get('method', 'delay');
 const clipShift = new Map(); // id -> ms que Phase Align ha movido los clips de la pista en total
 const shiftBase = new Map(); // id -> clipShift en el momento del último análisis (el análisis ya lo ve)
+const slipped = new Map();   // id de clip -> { ms adelantados dentro del clip, stop original en ticks }
 const shiftOf = (e) => (clipShift.get(e.id) ?? 0) - (shiftBase.get(e.id) ?? 0);
 /** Posición efectiva de la pista respecto a lo analizado: retardo + clips movidos después del análisis. */
 const effOf = (e) => (e ? e.offMs + shiftOf(e) : 0);
@@ -85,9 +94,9 @@ async function loadTracks() {
     const g = view === 'all' ? { key: '_all', name: null } : L.busGroup(folder ? { id: folder.id, name: folder.name?.value } : null, tk.main?.destination?.value);
     if (!groups.has(g.key)) {
       const pg = prevGroups.get(g.key);
-      groups.set(g.key, { key: g.key, name: g.name, refId: pg?.refId ?? null, userRef: store.get(`ref.${session.uid}.${g.key}`, '') || null, analysis: null });
+      groups.set(g.key, { key: g.key, name: g.name, refId: pg?.refId ?? null, userRef: savedRefs[g.key] ?? (store.get(`ref.${session.uid}.${g.key}`, '') || null), analysis: null });
     }
-    const e = { id: tk.id, track: tk, name: tk.name.value ?? tk.id, group: g.key, offCtl: ctl(tk, 'latency_offset'), invCtls, selected: old?.selected, result: undefined, releases: [] };
+    const e = { id: tk.id, track: tk, name: tk.name.value ?? tk.id, group: g.key, offCtl: ctl(tk, 'latency_offset'), invCtls, selected: old?.selected ?? savedSel[tk.id], result: undefined, releases: [] };
     readTrackState(e);
     const onCtl = () => {
       readTrackState(e);
@@ -96,6 +105,7 @@ async function loadTracks() {
       paintGroupHeader(groupOf(e));
       paintSummary();
       if (focusId && byId(focusId)?.group === e.group) paintFocus();
+      if (low && (low.aId === e.id || low.bId === e.id)) lowRefresh();
     };
     if (e.offCtl) e.releases.push(e.offCtl.real.onChange(onCtl));
     for (const c of invCtls) e.releases.push(c.real.onChange(onCtl));
@@ -183,26 +193,56 @@ async function analyzeGroup(g) {
   const refSlice = L.monoSlice(channelsOf(refBuf), cs + win.start, n);
   g.analysis = { sr, n, margin, T0, refSlice, refId: ref.id };
   ref.result = { kind: 'ok', lag: 0, lagFrac: 0, corr: 1 };
+  // Tramos de comprobación: otras zonas fuertes de la referencia, sin pisar el tramo principal. Si el
+  // retardo medido en ellos no coincide con el del principal, la medida no es de fiar.
+  const checkS = Math.min(L.CHECK_SECONDS, windowS);
+  const checks = L.loudWindows(refBuf.getChannelData(0).subarray(cs, ce), sr, checkS, L.CHECKS + 4)
+    .filter((w) => w.start + w.length <= win.start || w.start >= win.start + win.length)
+    .slice(0, L.CHECKS)
+    .map((w) => ({ T0: rc.startSec + w.start / sr / rc.ratio, n: w.length, refSlice: L.monoSlice(channelsOf(refBuf), cs + w.start, w.length) }));
+  const bufs = new Map(); // fuente -> AudioBuffer (cada archivo se lee una vez por grupo)
+  const read = async (src) => { if (!bufs.has(src.id)) bufs.set(src.id, await readSource(src)); return bufs.get(src.id); };
+  /** Clip de la pista que cubre [t0, t0 + secs) (o la mayor parte, si `part`). */
+  const clipAt = (e, t0, secs, part) => {
+    let best = null, bestOv = 0;
+    for (const c of e.clips ?? []) {
+      const ov = Math.min(c.endSec, t0 + secs) - Math.max(c.startSec, t0);
+      if (ov > bestOv) { bestOv = ov; best = c; }
+    }
+    return best && bestOv >= secs * part ? best : null;
+  };
+  /** Tramo de la pista alineado con [t0, t0 + len/sr), con `margin` muestras de más a cada lado. */
+  const sliceOf = (buf, c, t0, len) => {
+    const fileStart = Math.round((c.au.startNs / 1e9 + (t0 - c.startSec) * c.ratio) * sr);
+    return L.monoSlice(channelsOf(buf), fileStart - margin, len + 2 * margin);
+  };
   for (const e of members) {
     if (e === ref) continue;
     tick(e.name);
-    const T1 = T0 + n / sr;
-    let best = null, bestOv = 0;
-    for (const c of e.clips ?? []) {
-      const ov = Math.min(c.endSec, T1) - Math.max(c.startSec, T0);
-      if (ov > bestOv) { bestOv = ov; best = c; }
-    }
-    if (!best || bestOv < (n / sr) * 0.5) e.result = { kind: 'noAudio' };
+    const best = clipAt(e, T0, n / sr, 0.5);
+    if (!best) e.result = { kind: 'noAudio' };
     else if (best.stretched) e.result = { kind: 'stretched' };
     else {
       try {
-        const buf = await readSource(best.src);
+        const buf = await read(best.src);
         if (buf.sampleRate !== sr) e.result = { kind: 'noAudio' };
         else {
-          const fileStart = Math.round((best.au.startNs / 1e9 + (T0 - best.startSec) * best.ratio) * sr);
-          const x = L.monoSlice(channelsOf(buf), fileStart - margin, n + 2 * margin);
+          const x = sliceOf(buf, best, T0, n);
           const r = L.bestAlignment(refSlice, x, margin, sr);
           e.result = Number.isFinite(r.corr) ? { kind: 'ok', ...r, x } : { kind: 'noSignal' };
+          if (e.result.kind === 'ok' && !r.edge) {
+            const measures = [{ lag: r.lag, corr: r.corr }];
+            for (const k of checks) {
+              const c = clipAt(e, k.T0, k.n / sr, 0.95);
+              if (!c || c.stretched) continue;
+              const kb = await read(c.src);
+              if (kb.sampleRate !== sr) continue;
+              const m = L.bestAlignment(k.refSlice, sliceOf(kb, c, k.T0, k.n), margin, sr);
+              if (!m.edge) measures.push({ lag: m.lag, corr: m.corr });
+              await sleep(0);
+            }
+            e.result.reliability = L.reliability(measures, sr);
+          }
         }
       } catch (err) {
         e.result = { kind: 'error', msg: err.code ?? err.message };
@@ -244,7 +284,7 @@ async function analyze() {
           .map((e) => ({ id: e.id, lagMs: L.samplesToMs(e.result.lagFrac, g.analysis.sr), corr: e.result.corr })));
         if (earlier) { g.refId = earlier; progress.n += members.length; await analyzeGroup(g); }
       }
-      for (const e of entries) if (e.group === g.key && e.selected === undefined && e.result?.kind === 'ok' && !isRef(e)) { updateNow(e); e.selected = ['partial', 'outOfPhase', 'inverted'].includes(stateOf(e)); }
+      for (const e of entries) if (e.group === g.key && e.selected === undefined && e.result?.kind === 'ok' && !isRef(e)) { updateNow(e); e.selected = L.preselect({ state: stateOf(e), reliability: e.result.reliability, name: e.name }); }
     }
     for (const e of entries) updateNow(e);
     if (!byId(focusId) || isRef(byId(focusId))) focusId = entries.find((e) => !isRef(e) && e.result?.kind === 'ok' && Math.abs(effBest(e)) >= L.UNRELATED)?.id ?? null;
@@ -314,6 +354,8 @@ function buildRows() {
       g.userRef = sel.value || null;
       g.refId = g.userRef ?? L.provisionalRef(entries.filter((e) => e.group === g.key));
       store.set(`ref.${session.uid}.${g.key}`, g.userRef ?? '');
+      if (g.userRef) savedRefs[g.key] = g.userRef; else delete savedRefs[g.key];
+      saveWork();
       g.analysis = null;
       for (const e of entries) if (e.group === g.key) { e.result = undefined; e.corrNow = NaN; }
       setStatus(() => t('msgReanalyse'));
@@ -328,7 +370,7 @@ function buildRows() {
       row.innerHTML = `<input type="checkbox"><div class="name"><b></b><span></span></div><div class="cbar"><i></i></div><div class="num"></div><button class="pol"></button><div class="st"></div>`;
       row.onclick = () => { if (e.result?.kind === 'ok') { focusId = e.id; paintAll(); } };
       const chk = row.querySelector('input');
-      chk.onclick = (ev) => { ev.stopPropagation(); e.selected = chk.checked; paintButtons(); };
+      chk.onclick = (ev) => { ev.stopPropagation(); e.selected = chk.checked; savedSel[e.id] = e.selected; saveWork(); paintButtons(); };
       row.querySelector('.pol').onclick = (ev) => { ev.stopPropagation(); togglePolarity(e); };
       e.el = row;
       box.appendChild(row);
@@ -376,7 +418,7 @@ function paintRow(e) {
   chk.checked = fixable && e.selected === true;
   chk.disabled = !fixable;
   chk.style.visibility = ref ? 'hidden' : 'visible';
-  chk.title = t('selTip');
+  chk.title = !ref && L.isDistant(e.name) ? `${t('selTip')}\n${t('selTipDistant')}` : t('selTip');
   row.querySelector('.name b').textContent = e.name;
   row.querySelector('.name span').textContent = ref ? t('roleRef') : t(L.role(e.name));
   const c = ref ? 1 : e.corrNow;
@@ -392,9 +434,12 @@ function paintRow(e) {
   if (ref && ok) { num.innerHTML = `${signed(1)} <em>· ${fmt(0)} ms</em>`; num.title = ''; }
   else if (ok) {
     const res = residualMs(e);
-    num.innerHTML = `${signed(c)} <em>· ${fmt(Math.abs(res))} ms</em>`;
+    const rel = e.result.reliability;
+    const mark = rel && rel.level !== 'sure' ? ` <b class="rel rel-${rel.level}">${rel.level === 'doubtful' ? '?' : '≈'}</b>` : '';
+    num.innerHTML = `${signed(c)} <em>· ${fmt(Math.abs(res))} ms</em>${mark}`;
     const smp = Math.round(L.msToSamples(Math.abs(res), an.sr));
-    num.title = `${t('delayTip', { ms: fmt(Math.abs(res)), smp, sr: an.sr })}\n${t('corrTip', { now: signed(c), best: signed(effBest(e)) })}`;
+    const relTip = rel ? t({ sure: 'relSure', check: 'relCheck', doubtful: 'relDoubtful' }[rel.level], { n: rel.n, ms: fmt(rel.spreadMs, 3) }) : e.result.edge ? '' : t('relOne');
+    num.title = [t('delayTip', { ms: fmt(Math.abs(res)), smp, sr: an.sr }), t('corrTip', { now: signed(c), best: signed(effBest(e)) }), relTip].filter(Boolean).join('\n');
   } else { num.innerHTML = '<em>–</em>'; num.title = ''; }
   const pol = row.querySelector('.pol');
   pol.textContent = e.invert ? 'Ø' : '+';
@@ -505,6 +550,7 @@ const TOUR = [
   ['#gval', '#summary', '.curve', '#bands'],
   ['#manual'],
   ['#undo', '#apply'],
+  ['#lowBtn'],
 ];
 let tourAt = -1;
 
@@ -553,7 +599,138 @@ function initTour() {
   });
   addEventListener('resize', paintTour);
   I18N.onChange(paintTour);
-  if (!store.get('tourSeen', false)) setTimeout(startTour, 600); // la primera vez, solo
+}
+
+
+// ---------- Graves en mono: bombo + bajo (o dos micros/capas de graves) ----------
+// Primero escuchar los graves juntos en mono, probar la polaridad y mover
+// unos ms; después decidir quién manda y, si hace falta, sidechain. Aquí: se mide el primer paso y se dice si
+// moviendo/invirtiendo B se arregla o si no hay un punto fijo (notas distintas en cada golpe).
+const LOW_WINDOW_S = 30;
+let low = null; // { aId, bId, r, v, sr, secs }
+const lowPair = () => ({ A: byId($('lowA').value), B: byId($('lowB').value) });
+function lowNow(A, B) {
+  readTrackState(A); readTrackState(B);
+  return { nowMs: B.offMs - A.offMs, nowInv: A.invert !== B.invert, minMs: method === 'clips' ? -Infinity : -A.offMs };
+}
+async function openLow() {
+  if (busy || !session) return;
+  if (!entries.length) { try { await loadTracks(); } catch (err) { setStatus(() => t('msgError', { msg: err.code ?? err.message })); return; } }
+  const rank = (e, role) => (L.role(e.name) === role ? L.refPriority(e.name) : 99);
+  const pick = (role, not) => entries.filter((e) => e.id !== not).reduce((a, e) => (!a || rank(e, role) < rank(a, role) ? e : a), null);
+  const opts = (sel, id) => { sel.replaceChildren(...entries.map((e) => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; return o; })); if (id) sel.value = id; };
+  const a = byId(low?.aId) ?? pick('roleKick'), b = byId(low?.bId) ?? pick('roleBass', a?.id);
+  opts($('lowA'), a?.id); opts($('lowB'), b?.id);
+  if (!low || low.aId !== a?.id || low.bId !== b?.id) low = { aId: a?.id, bId: b?.id, r: null, v: null };
+  paintLow();
+  $('low').showModal();
+}
+async function lowAnalyze() {
+  const { A, B } = lowPair();
+  low = { aId: A?.id, bId: B?.id, r: null, v: null };
+  if (!A || !B || A === B) { low.msg = t('lowSame'); paintLow(); return; }
+  if (busy) return;
+  busy = true; $('lowGo').disabled = true; low.msg = t('lowReading', { a: A.name, b: B.name }); paintLow();
+  try {
+    await session.playlists.load();
+    const sources = await session.loadSources();
+    await session.musical.ready();
+    const tl = session.musical.timeline;
+    const ca = (await audioClips(A.track, sources, tl)).filter((c) => !c.stretched), cb = (await audioClips(B.track, sources, tl)).filter((c) => !c.stretched);
+    let best = null; // el par de clips que más tiempo suena a la vez
+    for (const x of ca) for (const y of cb) { const ov = Math.min(x.endSec, y.endSec) - Math.max(x.startSec, y.startSec); if (ov > (best?.ov ?? 2)) best = { x, y, ov }; }
+    if (!best) { low.msg = t('lowNoOverlap', { a: A.name, b: B.name }); return; }
+    const bufA = await readSource(best.x.src), bufB = await readSource(best.y.src), sr = bufA.sampleRate;
+    if (bufB.sampleRate !== sr) { low.msg = t('lowSr'); return; }
+    const T0 = Math.max(best.x.startSec, best.y.startSec), T1 = Math.min(best.x.endSec, best.y.endSec);
+    const at = (c, T) => Math.round((c.au.startNs / 1e9 + (T - c.startSec) * c.ratio) * sr);
+    const whole = L.monoSlice(channelsOf(bufA), at(best.x, T0), Math.round((T1 - T0) * sr));
+    const win = L.loudestWindow(whole, sr, LOW_WINDOW_S), Tw = T0 + win.start / sr;
+    const a = whole.slice(win.start, win.start + win.length), b = L.monoSlice(channelsOf(bufB), at(best.y, Tw), win.length);
+    low.r = L.lowEnd(a, b, sr); low.sr = sr; low.secs = win.length / sr; low.t0 = Tw;
+    low.v = L.lowVerdict(low.r, lowNow(A, B)); low.msg = '';
+  } catch (err) {
+    low.msg = t('msgError', { msg: err.code ?? err.message });
+  } finally {
+    busy = false; $('lowGo').disabled = false; paintLow(); paintButtons();
+  }
+}
+/** Tras un cambio de retardo o polaridad (de Phase Align o de LUNA): mismo audio, otra posición. */
+function lowRefresh() {
+  if (!low?.r || !$('low').open) return;
+  const A = byId(low.aId), B = byId(low.bId);
+  if (A && B) { low.v = L.lowVerdict(low.r, lowNow(A, B)); paintLow(); }
+}
+/** Lo que haría «Aplicar»: polaridad de B y cuánto se mueve (ms, positivo = más tarde). */
+function lowChange(v) { return { inv: v.best.inv !== v.now.inv, ms: v.best.ms - v.now.ms }; }
+function lowWhat(B, c) {
+  const parts = [];
+  if (c.inv) parts.push(t('lowDoInv', { b: B.name }));
+  if (Math.abs(c.ms) >= 0.05) parts.push(t(`${c.ms > 0 ? 'lowDoLater' : 'lowDoEarlier'}${parts.length ? '2' : ''}`, { b: B.name, ms: fmt(Math.abs(c.ms), 2) }));
+  return parts.join(' + ');
+}
+async function lowApply() {
+  const A = byId(low?.aId), B = byId(low?.bId), v = low?.v;
+  if (!A || !B || v?.kind !== 'fix' || busy) return;
+  if (mode === 'warn') { low.msg = t('msgWarnMode'); paintLow(); return; }
+  const c = lowChange(v);
+  busy = true;
+  undoStack.push(snapshot([B.id]));
+  try {
+    await tx(() => setTrack(B, effOf(B) + c.ms, c.inv ? !B.invert : B.invert));
+    setStatus(() => t('lowApplied', { what: lowWhat(B, c) }));
+  } catch (err) {
+    low.msg = t('msgError', { msg: err.code ?? err.message });
+  } finally {
+    busy = false;
+    low.v = L.lowVerdict(low.r, lowNow(A, B));
+    paintLow(); paintAll();
+  }
+}
+function paintLow() {
+  if (!low) return;
+  const A = byId(low.aId), B = byId(low.bId), v = low.v, r = low.r, an = A?.name ?? '–', bn = B?.name ?? '–';
+  const sdb = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x), 1)}`;
+  $('lowCurveT').textContent = t('lowCurve', { b: bn }); $('lowAxL').textContent = '−10 ms'; $('lowAxM').textContent = t('lowAxis', { b: bn }); $('lowAxR').textContent = '+10 ms';
+  const vd = $('lowVerdict'), cls = { fix: 'c-partial', earlier: 'c-partial', aligned: 'c-inPhase', varies: 'c-outOfPhase' }[v?.kind] ?? 'c-none';
+  vd.className = `lowv ${cls}`;
+  if (low.msg || !v) vd.textContent = low.msg || t('lowPress');
+  else if (v.kind === 'fix') vd.textContent = t('lowV_fix', { what: lowWhat(B, lowChange(v)), db: sdb(v.best.db - v.now.db) });
+  else if (v.kind === 'earlier') vd.textContent = t('lowV_earlier', { b: bn, a: an, ms: fmt(Math.abs(v.free.ms - v.now.ms), 2), db: sdb(v.free.db - v.now.db) });
+  else if (v.kind === 'aligned') vd.textContent = t('lowV_aligned', { db: sdb(v.now.db) });
+  else vd.textContent = t(`lowV_${v.kind}`, { a: an, b: bn });
+  $('lowAdvice').textContent = v && !low.msg ? `${t({ fix: 'lowAdv_fix', earlier: 'lowAdv_earlier', aligned: 'lowAdv_aligned', varies: 'lowAdv_varies' }[v.kind] ?? 'lowAdv_none', { a: an, b: bn })}${v.kind === 'fix' && mode === 'warn' ? ` ${t('msgWarnMode')}` : ''}` : '';
+  const ap = $('lowApply'); ap.textContent = t('lowApply', { b: bn }); ap.disabled = v?.kind !== 'fix' || busy || mode === 'warn'; ap.title = mode === 'warn' ? t('msgWarnMode') : '';
+  // Curva: ganancia (dB) frente al desplazamiento de B.
+  const W = 400, H = 130, Y = (db) => (H * (4.5 - Math.max(-9, Math.min(4.5, db)))) / 13.5, svg = $('lowCurve'), hs = $('lowHits');
+  svg.innerHTML = ''; hs.innerHTML = '';
+  const mk = (el, tag, at) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, x] of Object.entries(at)) n.setAttribute(k, x); el.appendChild(n); return n; };
+  for (const db of [3, 0, -3, -6]) { mk(svg, 'line', { x1: 0, x2: W, y1: Y(db), y2: Y(db), stroke: db === 0 ? '#55555b' : '#26262a', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }); mk(svg, 'text', { x: 3, y: Y(db) - 2, fill: '#5a5a60', 'font-size': 9 }).textContent = `${db > 0 ? '+' : ''}${db} dB`; }
+  $('lowHitsT').textContent = r && v?.n ? t(v.cancel ? 'lowHits' : 'lowHitsNone', { n: v.n, c: v.cancel, s: Math.round(low.secs), w: sdb(v.worst) }) : t('lowHitsEmpty');
+  $('lowHitsL').textContent = ''; $('lowHitsR').textContent = '';
+  if (!r?.ms.length || !v?.now) return;
+  const X = (m) => ((m - r.ms[0]) / (r.ms.at(-1) - r.ms[0])) * W;
+  const minMs = lowNow(A, B).minMs; // con retardos, B no puede ir antes de A: esa zona, sombreada
+  if (minMs > r.ms[0]) mk(svg, 'rect', { x: 0, y: 0, width: X(Math.min(minMs, r.ms.at(-1))), height: H, fill: 'rgba(255,255,255,.05)' });
+  mk(svg, 'line', { x1: X(0), x2: X(0), y1: 0, y2: H, stroke: '#333338', 'stroke-dasharray': '2 3', 'vector-effect': 'non-scaling-stroke' });
+  for (const [arr, col] of [[r.inv, '#d9645a'], [r.norm, '#5fbf8a']]) mk(svg, 'polyline', { points: arr.map((db, i) => `${X(r.ms[i]).toFixed(1)},${Y(db).toFixed(1)}`).join(' '), fill: 'none', stroke: col, 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' });
+  mk(svg, 'line', { x1: X(v.now.ms), x2: X(v.now.ms), y1: 0, y2: H, stroke: '#e8e8ea', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' });
+  mk(svg, 'circle', { cx: X(v.now.ms), cy: Y(v.now.db), r: 4.5, fill: '#e8e8ea' });
+  if (v.kind === 'fix' || v.kind === 'earlier') { const q = v.kind === 'fix' ? v.best : v.free; mk(svg, 'circle', { cx: X(q.ms), cy: Y(q.db), r: 5, fill: '#e0a040', stroke: '#121213', 'stroke-width': 1.5 }); }
+  // Golpe a golpe (como suenan ahora): barra hacia arriba si suman, hacia abajo si se restan.
+  const hits = r.hitsAt(v.now.ms, v.now.inv), Yh = Y, bw = Math.max(2, Math.min(9, (W / Math.max(1, hits.length)) * 0.6));
+  for (const db of [3, 0, -3, -6]) { mk(hs, 'line', { x1: 0, x2: W, y1: Yh(db), y2: Yh(db), stroke: db === 0 ? '#55555b' : '#26262a', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }); mk(hs, 'text', { x: 3, y: Yh(db) - 2, fill: '#5a5a60', 'font-size': 9 }).textContent = `${db > 0 ? '+' : ''}${db} dB`; }
+  hits.forEach((h, i) => { const x = ((i + 0.5) / hits.length) * W, y0 = Yh(0), y1 = Yh(h.db), col = h.db < -1 ? '#d9645a' : h.db > 0.3 ? '#5fbf8a' : '#8a8a8e'; mk(hs, 'rect', { x: x - bw / 2, y: Math.min(y0, y1), width: bw, height: Math.max(1, Math.abs(y1 - y0)), fill: col, rx: 1 }).appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = `${mmss(low.t0 + h.t)} · ${sdb(h.db)} dB`; });
+  $('lowHitsL').textContent = mmss(low.t0); $('lowHitsR').textContent = mmss(low.t0 + low.secs);
+}
+const mmss = (s) => { const q = Math.max(0, Math.round(s)); return `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; };
+function initLow() {
+  $('lowBtn').onclick = openLow;
+  $('lowGo').onclick = lowAnalyze;
+  $('lowApply').onclick = lowApply;
+  $('lowClose').onclick = () => $('low').close();
+  for (const id of ['lowA', 'lowB']) $(id).onchange = () => { low = { aId: $('lowA').value, bId: $('lowB').value, r: null, v: null }; paintLow(); };
+  I18N.onChange(paintLow);
 }
 
 /** Aviso antes de pasar a «Mover clips». */
@@ -630,7 +807,9 @@ function paintButtons() {
   $('apply').textContent = t('apply', { n: sel });
   $('apply').disabled = busy || mode === 'warn' || !sel;
   $('undo').disabled = busy || !undoStack.length;
+  saveWork();
   $('analyze').disabled = busy || !session || !entries.length;
+  $('lowBtn').disabled = busy || !session;
   for (const b of $('modes').querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === mode);
   for (const b of $('views').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.view === view); b.disabled = busy; }
   $('foot').textContent = t({ warn: 'footWarn', gradual: 'footGradual', auto: 'footAuto' }[mode]);
@@ -908,6 +1087,9 @@ async function restoreTrack(e, s) {
 /**
  * Mueve todos los clips de la pista `ms` (positivo = más tarde), redondeado a muestras.
  * Se mueven de forma que ninguno pise al siguiente: hacia atrás empezando por el último.
+ * Un clip que quedaría antes del inicio de la sesión no se mueve: se le recorta el final y se adelanta
+ * el audio dentro de él (L.slipEarlier). Al retrasarlo después (p. ej. con Deshacer) se devuelve primero
+ * lo deslizado y se le restituye el final (L.slipBack); solo lo que sobre mueve el clip.
  */
 async function moveClips(e, ms) {
   const sr = srOf(e);
@@ -922,18 +1104,51 @@ async function moveClips(e, ms) {
   // Un clip que está entero encima de otro se mueve con él (LUNA mueve todo el tramo).
   clips = clips.filter((c) => !clips.some((o) => o !== c && o.start.value <= c.start.value && o.stop.value >= c.stop.value && (o.start.value < c.start.value || o.stop.value > c.stop.value)));
   if (!clips.length) throw Object.assign(new Error(t('msgNoClips')), { quiet: true });
-  // LUNA no deja un clip antes del inicio (lo deja en 0 sin avisar): se comprueba antes de mover nada.
-  if (clips.some((c) => tl.seconds(c.start.value) + ms / 1000 < -1e-9)) throw Object.assign(new Error(t('msgClipsStart')), { quiet: true });
+  // Cuánto de `ms` hace cada clip deslizando su audio (sin moverse) y cuánto moviéndose.
+  const plan = clips.map((c) => {
+    const s0 = tl.seconds(c.start.value);
+    const prev = slipped.get(c.id);
+    if (ms < 0) {
+      const slip = s0 + ms / 1000 < -1e-9 ? -ms : 0; // no cabe antes del inicio: todo dentro del clip
+      return { c, slipEarlier: slip, slipBack: 0, move: slip ? 0 : ms };
+    }
+    const back = prev ? Math.min(ms, prev.ms) : 0;
+    return { c, slipEarlier: 0, slipBack: back, move: ms - back };
+  });
+  for (const p of plan) {
+    if (p.slipEarlier && tl.seconds(p.c.stop.value) - tl.seconds(p.c.start.value) <= p.slipEarlier / 1000 + 0.001) {
+      throw Object.assign(new Error(t('msgClipShort')), { quiet: true });
+    }
+  }
   const first = clips[0];
   const s0 = tl.seconds(first.start.value);
-  const to = new Map(clips.map((c) => [c, Math.round(tl.tickAtSeconds(tl.seconds(c.start.value) + ms / 1000))]));
+  const src0 = first.sourceStart?.value ?? 0;
   try {
-    for (const c of ms > 0 ? [...clips].reverse() : clips) await c.move(to.get(c));
+    // Primero lo que no mueve clips (no cambia posiciones), después los movimientos.
+    for (const p of plan) {
+      if (p.slipEarlier) {
+        const stop = await L.slipEarlier(p.c, p.slipEarlier, tl);
+        const prev = slipped.get(p.c.id);
+        slipped.set(p.c.id, { ms: (prev?.ms ?? 0) + p.slipEarlier, stop: prev?.stop ?? stop });
+      } else if (p.slipBack) {
+        const prev = slipped.get(p.c.id);
+        await L.slipBack(p.c, p.slipBack, tl, prev.stop);
+        const left = prev.ms - p.slipBack;
+        if (left > 1e-6) slipped.set(p.c.id, { ...prev, ms: left }); else slipped.delete(p.c.id);
+      }
+    }
+    const moving = plan.filter((p) => Math.abs(p.move) > 1e-9);
+    for (const p of ms > 0 ? [...moving].reverse() : moving) {
+      await p.c.move(Math.round(tl.tickAtSeconds(tl.seconds(p.c.start.value) + p.move / 1000)));
+    }
   } finally {
-    // Se apunta lo que LUNA ha hecho de verdad, aunque algo falle a medias.
+    // Se apunta lo que LUNA ha hecho de verdad, aunque algo falle a medias: lo que se ha movido el clip
+    // y lo que se ha adelantado el audio dentro de él (source_start sube al adelantarlo).
     await lane.clips.load();
     const now = lane.clips.items.find((c) => c.id === first.id) ?? first;
-    clipShift.set(e.id, (clipShift.get(e.id) ?? 0) + (tl.seconds(now.start.value) - s0) * 1000);
+    const moved = (tl.seconds(now.start.value) - s0) * 1000;
+    const inside = ((now.sourceStart?.value ?? src0) - src0) / 1e6;
+    clipShift.set(e.id, (clipShift.get(e.id) ?? 0) + moved - inside);
   }
 }
 
@@ -1051,15 +1266,109 @@ async function togglePolarity(e) {
   paintButtons();
 }
 
+// ---------- Lo que se guarda ----------
+/** Lee las preferencias de LUNA y las aplica; las que solo había en localStorage las pasa a LUNA. */
+async function loadPrefs() {
+  try {
+    const ctx = luna.preferences.context(ID);
+    for (const k of PREF_KEYS) {
+      const v = await ctx.get(k);
+      let local = null;
+      try { local = localStorage.getItem(`${ID}.${k}`); } catch {}
+      if (v === undefined || v === null) { if (local !== null) await ctx.set(k, local); }
+      else try { localStorage.setItem(`${ID}.${k}`, String(v)); } catch {}
+    }
+    prefs = ctx;
+  } catch { prefs = null; return; } // LUNA sin preferencias para add-ons: se queda con localStorage
+  mode = store.get('mode', mode);
+  rangeMs = Number(store.get('range', rangeMs));
+  view = store.get('view', view);
+  windowS = Number(store.get('window', windowS));
+  tolerance = [15, 20, 30, 45, 60].reduce((a, b) => (Math.abs(b - Number(store.get('tol', tolerance))) < Math.abs(a - Number(store.get('tol', tolerance))) ? b : a));
+  speedMs = Number(store.get('speed', speedMs));
+  method = store.get('method', method);
+  focusTab = store.get('tab', focusTab);
+  const lang = store.get('lang', I18N.lang);
+  if (lang !== I18N.lang) I18N.set(lang);
+  fillSettings();
+  paintAll();
+}
+
+/*
+ * El trabajo de cada sesión se guarda DENTRO de la sesión de LUNA (session.storage): referencias
+ * elegidas a mano, pistas marcadas, el historial de Deshacer de Phase Align y lo que ha movido o
+ * deslizado en los clips. Así no se pierde al cerrar la ventana, al actualizar el add-on ni al abrir
+ * la sesión en otro ordenador. No entra en el deshacer de LUNA. Se guarda cuando se guarda la sesión.
+ */
+const WORK = 'work';
+let work = null;          // contexto de session.storage, o null si este LUNA no lo tiene
+let workReady = false;    // no se escribe nada hasta haber leído lo guardado (no pisarlo con un estado vacío)
+let savedRefs = {};       // clave de grupo -> id de pista (de las dos vistas, Todas y Por bus)
+let savedSel = {};        // id de pista -> marcada o no
+let saveTimer = null;
+const MAX_UNDO = 50;
+
+async function loadWork() {
+  workReady = false;
+  work = null;
+  savedRefs = {};
+  savedSel = {};
+  try {
+    const ctx = session.storage.context(`${ID}.session`);
+    await ctx.load();
+    work = ctx;
+    const get = (f) => ctx.value(WORK, f).value ?? null;
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    savedRefs = { ...obj(get('refs')) };
+    savedSel = { ...obj(get('selected')) };
+    const undo = get('undo');
+    if (Array.isArray(undo)) undoStack.push(...undo.filter(Array.isArray).slice(-MAX_UNDO));
+    for (const [k, v] of Object.entries(obj(get('clipShift')))) if (Number.isFinite(v)) clipShift.set(k, v);
+    for (const [k, v] of Object.entries(obj(get('slipped')))) if (Number.isFinite(v?.ms)) slipped.set(k, v);
+  } catch { work = null; }
+  workReady = true;
+}
+
+/** Guarda el trabajo de la sesión (agrupando cambios seguidos). */
+function saveWork() {
+  if (!workReady || !work) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeWork, 400);
+}
+
+async function writeWork() {
+  const ctx = work;
+  if (!workReady || !ctx || ctx !== work) return;
+  for (const e of entries) if (e.selected !== undefined) savedSel[e.id] = e.selected;
+  const data = {
+    refs: savedRefs,
+    selected: savedSel,
+    undo: undoStack.slice(-MAX_UNDO),
+    clipShift: Object.fromEntries(clipShift),
+    slipped: Object.fromEntries(slipped),
+  };
+  for (const [f, v] of Object.entries(data)) {
+    try {
+      const cur = ctx.value(WORK, f).value;
+      if (cur === undefined) await ctx.add(WORK, f, v);
+      else if (JSON.stringify(cur) !== JSON.stringify(v)) await ctx.set(WORK, f, v);
+    } catch {}
+  }
+}
+
 // ---------- Sesión ----------
 async function bindSession() {
   releaseEntries();
   groups.clear();
   undoStack.length = 0;
+  slipped.clear();
+  clipShift.clear();
+  shiftBase.clear();
   focusId = null;
   session = luna.sessions.current();
   if (!session) { setStatus(() => t('msgNoSession')); buildRows(); paintAll(); return; }
   await session.ready();
+  await loadWork();
   await loadTracks();
   setStatus(() => t('msgPressAnalyse'));
   paintAll();
@@ -1070,7 +1379,7 @@ async function connect() {
   I18N.apply();
   I18N.select($('lang'));
   fillSettings();
-  I18N.onChange(() => { fillSettings(); if (!busy) $('analyze').textContent = t('analyze'); manualKey = ''; paintAll(); });
+  I18N.onChange(() => { store.set('lang', I18N.lang); fillSettings(); if (!busy) $('analyze').textContent = t('analyze'); manualKey = ''; paintAll(); });
 
   $('analyze').onclick = analyze;
   $('apply').onclick = apply;
@@ -1100,6 +1409,7 @@ async function connect() {
   $('mBest').onclick = () => manualBest();
   $('mZero').onclick = () => manualZero();
   initManual();
+  initLow();
   initTour();
 
   paintAll();
@@ -1107,6 +1417,8 @@ async function connect() {
     try { luna = await Luna.connect(); break; } catch (e) { setStatus(() => (e instanceof Luna.NotRunning ? t('msgWaiting') : e.message)); await sleep(1500); }
   }
   Luna.bindShortcuts(luna);
+  await loadPrefs();
+  if (store.get('tourSeen', 'false') !== 'true' && tourAt < 0) setTimeout(startTour, 600); // la primera vez, solo
   await luna.sessions.ready();
   luna.sessions.focused.onChange(bindSession);
   luna.status.onChange(() => { if (luna.status.value === 'disconnected') setStatus(() => t('msgWaiting')); });

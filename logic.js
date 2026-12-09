@@ -360,6 +360,17 @@ const AddOnLogic = {
   },
 
   // ---------- Pistas ----------
+  /**
+   * Micros de ambiente o lejanos (sala, room, amb, far, hall, chamber, trash…). Su retardo suele ser
+   * parte del sonido (da profundidad), así que se analizan pero no se marcan solos para corregir.
+   */
+  DISTANT: /\b(rooms?|rm|amb|ambs|ambien(t|ce|te)s?|far|distant|lejan[oa]s?|hall|sala|chamber|trash|crush)\b|room|ambien/,
+
+  /** ¿Es un micro de ambiente o lejano, por su nombre? */
+  isDistant(name) {
+    return AddOnLogic.DISTANT.test(String(name ?? '').toLowerCase());
+  },
+
   /** Rol de una pista según su nombre (clave de texto): kick, snare, tom, hihat, overhead, room, bass, guitar, keys, vocal… */
   role(name) {
     const n = String(name ?? '').toLowerCase();
@@ -369,7 +380,7 @@ const AddOnLogic = {
       ['roleTom', /\btom|floor/],
       ['roleHihat', /\b(hh|hat|hihat|hi-hat|charles)\b|hihat|hi-hat/],
       ['roleOverhead', /\b(oh|ovh|overhead|over)\b|overhead|ovh/],
-      ['roleRoom', /\broom|amb(ient|iente)?\b/],
+      ['roleRoom', AddOnLogic.DISTANT],
       ['roleCymbal', /\bride|crash|cymbal|plato/],
       ['roleBass', /\b(bass|bajo|bss|bs)\b|bass|bajo/],
       ['roleGuitar', /\b(gtr|guit|guitar|guitarra|acc|acoustic)\b|guit|gtr|acc_/],
@@ -468,6 +479,95 @@ const AddOnLogic = {
     return { start: Math.min(bestB * block, x.length - len), length: len };
   },
 
+  // ---------- Comprobación en varios tramos ----------
+  /** Tramos de comprobación: cuántos, además del principal, y de cuántos segundos como mucho. */
+  CHECKS: 2,
+  CHECK_SECONDS: 5,
+
+  /**
+   * Las `count` ventanas de `seconds` con más energía dentro de x, sin solaparse, de más a menos fuerte:
+   * [{ start, length }] en muestras. Bloques de 0,25 s; la primera es la misma que da loudestWindow.
+   */
+  loudWindows(x, sampleRate, seconds, count) {
+    const len = Math.min(x.length, Math.round(seconds * sampleRate));
+    if (len >= x.length) return [{ start: 0, length: x.length }];
+    const block = Math.max(1, Math.round(sampleRate * 0.25));
+    const nb = Math.floor(x.length / block);
+    const wb = Math.max(1, Math.floor(len / block));
+    const e = new Float64Array(nb);
+    for (let b = 0; b < nb; b++) { let s = 0; const o = b * block; for (let i = 0; i < block; i++) s += x[o + i] * x[o + i]; e[b] = s; }
+    const sums = [];
+    let sum = 0;
+    for (let b = 0; b < wb && b < nb; b++) sum += e[b];
+    sums.push(sum);
+    for (let b = wb; b < nb; b++) { sum += e[b] - e[b - wb]; sums.push(sum); }
+    const taken = [];
+    while (taken.length < count) {
+      let best = -1, bestB = -1;
+      for (let b = 0; b < sums.length; b++) {
+        if (taken.some((t) => Math.abs(t - b) < wb)) continue; // se solaparía con otra ya elegida
+        if (sums[b] > best) { best = sums[b]; bestB = b; }
+      }
+      if (bestB < 0 || !(best > 0)) break;
+      taken.push(bestB);
+    }
+    if (!taken.length) taken.push(0);
+    return taken.map((b) => ({ start: Math.min(b * block, x.length - len), length: len }));
+  },
+
+  /** Dispersión (ms) por debajo de la cual una medida es fiable o aceptable. 0,05 ms ≈ 18° a 1 kHz. */
+  RELIABLE_MS: 0.05,
+  ACCEPTABLE_MS: 0.25,
+
+  /**
+   * Fiabilidad del retardo de una pista a partir de lo medido en varios tramos de la canción.
+   * measures: [{ lag (muestras), corr (con signo) }] de los tramos con señal relacionada.
+   * Si los tramos no coinciden en el retardo, o en la polaridad, la medida no es de fiar.
+   * Devuelve { level: 'sure' | 'check' | 'doubtful', spreadMs, n } o null con menos de dos tramos.
+   */
+  reliability(measures, sampleRate) {
+    const v = measures.filter((m) => Number.isFinite(m.lag) && Number.isFinite(m.corr) && Math.abs(m.corr) >= AddOnLogic.UNRELATED);
+    if (v.length < 2) return null;
+    const lags = v.map((m) => m.lag);
+    const spreadMs = ((Math.max(...lags) - Math.min(...lags)) / sampleRate) * 1000;
+    const flips = new Set(v.map((m) => m.corr < 0)).size > 1;
+    const level = flips ? 'doubtful' : spreadMs <= AddOnLogic.RELIABLE_MS + 1e-9 ? 'sure' : spreadMs <= AddOnLogic.ACCEPTABLE_MS + 1e-9 ? 'check' : 'doubtful';
+    return { level, spreadMs, n: v.length };
+  },
+
+  /** ¿Se marca la pista para corregir al terminar el análisis? */
+  preselect({ state, reliability, name }) {
+    if (!['partial', 'outOfPhase', 'inverted'].includes(state)) return false;
+    if (reliability?.level === 'doubtful') return false;
+    return !AddOnLogic.isDistant(name);
+  },
+
+  // ---------- Mover el audio dentro de un clip ----------
+  /**
+   * Adelanta `ms` el audio de un clip SIN mover el clip: le recorta `ms` del final y desliza el audio
+   * dentro (clip.slip). Sirve para el clip que está al inicio de la sesión, que no se puede mover antes
+   * de 0: el efecto es el mismo que moverlo y cortar lo que quedaría antes del inicio.
+   * Devuelve el `stop` (ticks) original, para poder deshacerlo con slipBack.
+   */
+  async slipEarlier(clip, ms, tl) {
+    const start = clip.start.value, stop = clip.stop.value;
+    const s0 = tl.seconds(start), s1 = tl.seconds(stop);
+    if (!(ms > 0)) return stop;
+    if (s1 - s0 <= ms / 1000 + 0.001) throw Object.assign(new Error('clip too short'), { code: 'clipShort' });
+    await clip.trim(start, Math.round(tl.tickAtSeconds(s1 - ms / 1000)));
+    await clip.slip(-Math.round(ms * 1e6));
+    return stop;
+  },
+
+  /** Deshace slipEarlier: retrasa `ms` el audio dentro del clip y le devuelve el final (sin pasar de `stopTick`). */
+  async slipBack(clip, ms, tl, stopTick) {
+    if (!(ms > 0)) return;
+    await clip.slip(Math.round(ms * 1e6));
+    let to = Math.round(tl.tickAtSeconds(tl.seconds(clip.stop.value) + ms / 1000));
+    if (Number.isFinite(stopTick)) to = Math.min(to, stopTick);
+    if (to > clip.stop.value) await clip.trim(clip.start.value, to);
+  },
+
   /** Mezcla a mono de un AudioBuffer (o lista de canales) entre [start, start+len), con ceros fuera. */
   monoSlice(channels, start, len) {
     const out = new Float32Array(len);
@@ -499,6 +599,108 @@ const AddOnLogic = {
     if (min !== 0) for (const [k, v] of next) next.set(k, v - min); // sin negativos y sin retardo de más
     const r4 = (v) => Math.round(v * 10000) / 10000;
     return tracks.filter((t) => Math.abs(next.get(t.id) - t.offMs) > 1e-4).map((t) => ({ id: t.id, offMs: r4(Math.max(0, next.get(t.id))) }));
+  },
+  // ---------- Graves en mono: bombo + bajo (o dos micros/capas de graves) ----------
+  // Escuchar los graves juntos en mono, probar las dos polaridades y, si no basta, mover uno unos ms hasta que los golpes se refuercen.
+  // Medida: ganancia de la suma en mono por debajo de LOW_HZ, solo donde suena el golpe de A:
+  //   g = 10·log10( Σ(a + s·b_d)² / Σ(a² + b_d²) )   0 dB = no se ayudan ni se estorban; +3 dB = se suman del todo; negativo = se restan.
+  // d > 0: B más tarde. Se trabaja a unos 6 kHz (pasa bajos LR4 a 150 Hz y diezmado).
+  LOW_HZ: 150,
+  LOW_MAX_MS: 10,
+  LOW_MIN_GAIN_DB: 0.5,   // mejora mínima que justifica mover algo
+  LOW_STABLE_MS: 0.5,     // el mejor punto de cada parte del tramo no se separa más que esto
+
+  /** Pasa bajos Linkwitz-Riley de 4.º orden (dos Butterworth de 2.º orden). */
+  lowPass(x, sampleRate, hz = AddOnLogic.LOW_HZ) {
+    const w = (2 * Math.PI * hz) / sampleRate, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + al;
+    const b0 = (1 - c) / 2 / a0, b1 = (1 - c) / a0, a1 = (-2 * c) / a0, a2 = (1 - al) / a0;
+    let y = x;
+    for (let pass = 0; pass < 2; pass++) {
+      const out = new Float32Array(y.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < y.length; i++) { const v = b0 * y[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; out[i] = v; }
+      y = out;
+    }
+    return y;
+  },
+
+  /**
+   * a, b: mismo intervalo de la línea de tiempo (Float32Array, mono). Devuelve la curva de ganancia frente al
+   * desplazamiento de B (normal e invertida), los golpes de A y el mejor punto de cada tercio del tramo.
+   */
+  lowEnd(a, b, sampleRate, { maxMs = AddOnLogic.LOW_MAX_MS, hz = AddOnLogic.LOW_HZ, parts = 3 } = {}) {
+    const f = Math.max(1, Math.floor(sampleRate / 6000)), fs = sampleRate / f;
+    const dec = (x) => { const y = AddOnLogic.lowPass(x, sampleRate, hz), z = new Float32Array(Math.floor(y.length / f)); for (let i = 0; i < z.length; i++) z[i] = y[i * f]; return z; };
+    const A = dec(a), B = dec(b), n = Math.min(A.length, B.length), D = Math.round((maxMs / 1000) * fs);
+    // Golpes de A: envolvente (subida inmediata, caída de 10 ms) a menos de 20 dB de su máximo.
+    const env = new Float32Array(n), k = 1 - Math.exp(-1 / (0.01 * fs)); let e = 0, mx = 0;
+    for (let i = 0; i < n; i++) { const v = Math.abs(A[i]); e = v > e ? v : e + k * (v - e); env[i] = e; if (e > mx) mx = e; }
+    const empty = { fs, ms: [], norm: [], inv: [], hits: [], parts: [], relDb: -Infinity, n: 0 };
+    if (mx < 1e-6) return empty; // A en silencio
+    const th = mx * 0.1, hits = [], idx = [];
+    for (let i = D; i < n - D;) {
+      if (env[i] < th) { i++; continue; }
+      let j = i; while (j < n - D && env[j] >= th) j++;
+      if (j - i >= 0.02 * fs) { hits.push({ i0: idx.length, i1: idx.length + (j - i), t: (i * f) / sampleRate }); for (let q = i; q < j; q++) idx.push(q); }
+      i = j + 1;
+    }
+    if (!idx.length) return empty;
+    let Ea = 0; for (const i of idx) Ea += A[i] * A[i];
+    // Para cada desplazamiento: energía de B y producto cruzado, por golpe (así salen golpes y tercios sin repetir).
+    const ms = [], Eb = [], X = [];
+    for (let d = -D; d <= D; d++) {
+      const eb = new Float64Array(hits.length), x = new Float64Array(hits.length);
+      hits.forEach((h, k2) => { let s1 = 0, s2 = 0; for (let q = h.i0; q < h.i1; q++) { const i = idx[q], v = B[i - d]; s1 += v * v; s2 += A[i] * v; } eb[k2] = s1; x[k2] = s2; });
+      ms.push((d / fs) * 1000); Eb.push(eb); X.push(x);
+    }
+    const ea = hits.map((h) => { let s1 = 0; for (let q = h.i0; q < h.i1; q++) s1 += A[idx[q]] ** 2; return s1; });
+    const gain = (k2, from, to, sgn) => { let p = 0, x = 0, q = 0; for (let h = from; h < to; h++) { p += ea[h]; q += Eb[k2][h]; x += X[k2][h]; } return p + q > 0 ? 10 * Math.log10(Math.max(1e-9, p + q + 2 * sgn * x) / (p + q)) : 0; };
+    const curve = (from, to) => ({ norm: ms.map((_, k2) => gain(k2, from, to, 1)), inv: ms.map((_, k2) => gain(k2, from, to, -1)) });
+    const all = curve(0, hits.length);
+    const cut = (p) => Math.round((hits.length * p) / parts);
+    const partsOut = hits.length >= parts * 2 ? Array.from({ length: parts }, (_, p) => curve(cut(p), cut(p + 1))) : [];
+    const i0 = D; let EbNow = 0; for (let h = 0; h < hits.length; h++) EbNow += Eb[i0][h];
+    return {
+      fs, ms, norm: all.norm, inv: all.inv, parts: partsOut, n: hits.length, relDb: 10 * Math.log10(Math.max(1e-12, EbNow) / Ea),
+      /** Ganancia de cada golpe con B desplazada `dMs` y polaridad relativa `inv`. */
+      hitsAt: (dMs, inv) => { const k2 = AddOnLogic.lowIndex(ms, dMs); return hits.map((h, j) => ({ t: h.t, db: gain(k2, j, j + 1, inv ? -1 : 1) })); },
+    };
+  },
+
+  /** Índice del desplazamiento más cercano a dMs en la lista `ms`. */
+  lowIndex(ms, dMs) {
+    if (!ms.length) return -1;
+    const step = ms.length > 1 ? ms[1] - ms[0] : 1;
+    return Math.max(0, Math.min(ms.length - 1, Math.round((dMs - ms[0]) / step)));
+  },
+
+  /**
+   * Veredicto. nowMs/nowInv: cómo suenan ahora (B respecto a A). minMs: lo mínimo alcanzable (con retardos,
+   * B no puede ir antes que A sin retrasar A). Devuelve
+   *   { kind: 'noHits' | 'noLow' | 'fix' | 'earlier' | 'aligned' | 'varies', now, best: { ms, inv, db }, free: { ms, inv, db }, cancel, worst }
+   * 'fix': hay un punto estable (los tercios coinciden) y mejora al menos LOW_MIN_GAIN_DB.
+   * 'varies': cada parte pide algo distinto: no hay desplazamiento fijo que lo arregle (bombo y bajo tocando notas distintas).
+   */
+  lowVerdict(r, { nowMs = 0, nowInv = false, minMs = -Infinity, maxMs = Infinity } = {}) {
+    if (!r.n) return { kind: 'noHits' };
+    const i0 = AddOnLogic.lowIndex(r.ms, nowMs), now = { ms: r.ms[i0], inv: nowInv, db: (nowInv ? r.inv : r.norm)[i0] };
+    // Mejor punto; entre los que quedan a menos de 0,05 dB del mejor, el más cercano a como está (mover menos).
+    const pick = (c, lo, hi) => {
+      const cand = []; r.ms.forEach((m, k) => { if (m >= lo - 1e-9 && m <= hi + 1e-9) for (const inv of [false, true]) cand.push({ ms: m, inv, db: (inv ? c.inv : c.norm)[k] }); });
+      if (!cand.length) return null;
+      const top = Math.max(...cand.map((x) => x.db)), cost = (x) => Math.abs(x.ms - now.ms) + (x.inv !== now.inv ? 0.05 : 0);
+      return cand.filter((x) => x.db >= top - 0.05).reduce((a, x) => (cost(x) < cost(a) ? x : a));
+    };
+    const best = pick(r, minMs, maxMs) ?? now, free = pick(r, -Infinity, Infinity);
+    const hits = r.hitsAt(now.ms, now.inv), cancel = hits.filter((h) => h.db < -1).length, worst = Math.min(...hits.map((h) => h.db));
+    const base = { now, best, free, cancel, worst, n: r.n };
+    if (r.relDb < -30) return { kind: 'noLow', ...base };
+    const ps = r.parts.map((c) => pick(c, -Infinity, Infinity));
+    const stable = ps.length > 0 && ps.every((p) => p.inv === ps[0].inv && Math.abs(p.ms - ps[0].ms) <= AddOnLogic.LOW_STABLE_MS);
+    if (!stable) return { kind: 'varies', ...base, parts: ps };
+    if (best.db - now.db >= AddOnLogic.LOW_MIN_GAIN_DB) return { kind: 'fix', ...base, parts: ps };
+    // Mejoraría, pero solo adelantando B (con retardos no se puede sin retrasar A): hace falta «Mover clips».
+    if (free.db - now.db >= AddOnLogic.LOW_MIN_GAIN_DB) return { kind: 'earlier', ...base, parts: ps };
+    return { kind: 'aligned', ...base, parts: ps };
   },
 };
 

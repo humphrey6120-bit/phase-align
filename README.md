@@ -7,14 +7,17 @@ Check whether the recorded tracks of your session are in phase and line them up.
 ### What it does
 
 - **Analyses the recorded audio** of every track (the loudest section of the song) against a reference track and measures the time offset, to the sample, and the polarity.
+- **Checks every measurement in other parts of the song** and marks how far to trust it: reliable, acceptable (**≈**, check it by ear) or doubtful (**?**). Doubtful tracks aren't ticked for correction, and room and distant mics (room, amb, far, hall…) aren't either, because their delay is usually part of the sound. You can always tick them yourself.
 - **Shows every track at once**, in one list or grouped by bus: correlation, offset and state (**In phase**, **Partial**, **Out of phase**, **Inverted** or **Unrelated**). The state tells you how close each track is to *its own* best point: two different mics (kick in and out, snare top and bottom) never reach +1, so Phase Align also shows the "max. possible" for each pair.
 - **Corrects it** in three modes: **Warn** (only shows, changes nothing), **Gradual** (0.1 ms steps you can hear) or **Automatic** (in one go), always after showing you the list of changes.
 - **Manual correction, like a phase alignment box**: a **POSITION** knob moves the track up to 30 ms earlier or later than the reference, fine buttons move it by 0.1 ms or by one sample, a polarity (Ø) button, "To optimum" and "No shift". The correlation updates live as you turn it.
 - **Overlaid waveforms**: the reference (amber) and the track (green) around the strongest hit, moving as you turn the knob. When they're aligned, one sits on top of the other. A second tab shows the phase per frequency and per band.
 - **Two ways to correct**:
   - **Track delay** (default): nothing moves on the timeline. LUNA's track delay can't be negative, so to move a track earlier Phase Align delays the reference and the rest of the group instead.
-  - **Move clips** (optional, asks for confirmation): really moves the clips on the timeline, to the sample, earlier or later. You see it in LUNA.
-- **Built-in tutorial** (the **?** button): nine steps in the order you use it, highlighting each part of the window.
+  - **Move clips** (optional, asks for confirmation): really moves the clips on the timeline, to the sample, earlier or later. You see it in LUNA. A clip at the very start of the session that has to go earlier stays where it is: its audio is moved earlier inside the clip and its end is trimmed, and Undo puts it back.
+- **Kick + bass in mono, low end only** (new in 1.2): pick two tracks (kick and bass, or two kick mics or layers) and Phase Align sums them in mono below 150 Hz. It shows, hit by hit, whether they add up or cancel, and how the low end changes if you invert or move the second track. If there is one stable fix, one click applies it. If every note clashes differently (a played bass against a kick usually does), it says so: moving the track won't fix that, and the next steps are deciding which part leads and, if needed, a gentle sidechain. The order is: polarity and timing first, then roles, then sidechain.
+- **Remembers your work**: your preferences are kept in LUNA's own preferences, and each session keeps its references, ticked tracks, Phase Align's Undo history and clip moves inside the session. Updating Phase Align, closing its window or opening the session on another computer doesn't lose them.
+- **Built-in tutorial** (the **?** button): ten steps in the order you use it, highlighting each part of the window.
 
 ### How to use it
 
@@ -39,9 +42,10 @@ Español, English, Català, Français, Deutsch, Italiano and Português (selecto
 - **Recorded audio only**: LUNA add-ons can't hear live input, so Phase Align works on what's already recorded. It's a mixing tool.
 - **Delay and polarity only**: it can't rotate phase per frequency (that needs audio processing). The per-band phase is informational.
 - **Track delay can't move a track earlier** in LUNA (negative values have no effect; measured in LUNA 3.1.2). Phase Align works around it by delaying the reference and the group, or use **Move clips**.
-- **Move clips** can't move a clip earlier than the start of the session.
+- **Move clips**: a clip at the start of the session can only be moved earlier by less than its own length.
 - Offsets found right at the edge of the search range are treated as unreliable and are not corrected.
 - Mics that pick up different things (kick vs. overheads) correlate weakly; choose a reference that hears the same source.
+- **Kick + bass** looks at the loudest 30 s where both tracks play, and measures the audio files (before plugins). Plugins that shift phase (EQs, amp simulators) can change the result: listen in mono to confirm.
 
 ---
 

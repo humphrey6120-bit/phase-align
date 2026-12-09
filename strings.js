@@ -1500,3 +1500,255 @@ I18N.add({
   it: { msgDoneGroups: (p) => `Analisi pronta: ${p.n} tracce in ${p.g} ${p.g == 1 ? 'gruppo' : 'gruppi'} in ${p.s} s` },
   pt: { msgDoneGroups: (p) => `Análise pronta: ${p.n} faixas em ${p.g} ${p.g == 1 ? 'grupo' : 'grupos'} em ${p.s} s` },
 });
+
+// Graves en mono: bombo + bajo (1.1.0).
+I18N.add({
+  es: {
+    lowBtn: 'BOMBO + BAJO', lowBtnTip: 'Graves en mono: ¿se suman o se restan el bombo y el bajo?', lowTitle: 'Graves en mono: bombo + bajo',
+    lowSub: 'Escucha dos pistas juntas en mono, solo por debajo de 150 Hz, y mira si se suman o se restan en cada golpe de la primera. Puede ser bombo y bajo, o dos micros o capas del bombo.',
+    lowA: 'Manda (A)', lowB: 'Se ajusta (B)', lowGo: 'COMPROBAR', lowNorm: 'normal', lowInv: 'B invertida', lowNow: 'ahora', lowBest: 'mejor', lowAdds: 'suman', lowLoses: 'pierden graves',
+    lowCurve: 'Suma en mono (<150 Hz) al mover {b}', lowAxis: '← {b} antes · después →', lowPress: 'Elige las dos pistas y pulsa Comprobar.', lowReading: 'Leyendo {a} y {b}…',
+    lowSame: 'Elige dos pistas distintas.', lowNoOverlap: '{a} y {b} no suenan a la vez en ningún clip.', lowSr: 'Los dos archivos tienen distinta frecuencia de muestreo: no se pueden comparar.',
+    lowV_fix: 'Se puede mejorar: {what} ({db} dB en graves)', lowV_earlier: 'Mejoraría adelantando {b} {ms} ms ({db} dB), pero con retardos no se puede',
+    lowV_aligned: 'Bien: se suman {db} dB en graves; moverla no mejora', lowV_varies: 'No hay un punto fijo: cada golpe choca distinto',
+    lowV_noHits: '{a} no tiene golpes claros en este tramo', lowV_noLow: '{b} casi no tiene graves cuando suena {a}: no se pisan',
+    lowAdv_fix: 'En los graves, primero polaridad y tiempo; después EQ o sidechain. Escucha en mono antes y después.',
+    lowAdv_earlier: 'Cambia «Corrección» a «Mover clips» para adelantar {b}, o retrasa {a} (y con ella el resto de su grupo).',
+    lowAdv_aligned: 'La fase entre {a} y {b} está bien. Si aun así los graves no se entienden, el problema es de reparto, no de fase.',
+    lowAdv_varies: 'Moviendo {b} no se arregla: depende de la nota. Decide quién manda en cada momento (en el golpe, normalmente {a}) y, si hace falta, un sidechain suave en {b}. Las barras rojas son los golpes que pierden graves.',
+    lowAdv_none: 'Prueba con otras pistas.',
+    lowHits: 'Golpe a golpe ({s} s): {c} de {n} pierden graves (hasta {w} dB)', lowHitsNone: 'Golpe a golpe ({s} s): ninguno de los {n} pierde graves', lowHitsEmpty: 'Golpe a golpe',
+    lowDoInv: 'invertir {b}', lowDoLater: 'retrasar {b} {ms} ms', lowDoEarlier: 'adelantar {b} {ms} ms', lowApply: 'APLICAR A {b}', lowApplied: 'Graves: {what}',
+    tour10T: '10 · Bombo + bajo', tour10B: 'Comprueba los graves de dos pistas juntas en mono (bombo y bajo, o dos micros del bombo): si se suman o se restan golpe a golpe, y si invertir o mover la segunda lo mejora. Si cada nota choca distinto, te lo dice: eso no se arregla moviendo.'
+  },
+  en: {
+    lowBtn: 'KICK + BASS', lowBtnTip: 'Low end in mono: do the kick and bass add up or cancel?', lowTitle: 'Low end in mono: kick + bass',
+    lowSub: 'Listens to two tracks together in mono, only below 150 Hz, and shows whether they add up or cancel on each hit of the first one. It can be kick and bass, or two mics or layers of the kick.',
+    lowA: 'Leads (A)', lowB: 'Adjusts (B)', lowGo: 'CHECK', lowNorm: 'normal', lowInv: 'B inverted', lowNow: 'now', lowBest: 'best', lowAdds: 'add up', lowLoses: 'lose low end',
+    lowCurve: 'Mono sum (<150 Hz) when moving {b}', lowAxis: '← {b} earlier · later →', lowPress: 'Pick the two tracks and press Check.', lowReading: 'Reading {a} and {b}…',
+    lowSame: 'Pick two different tracks.', lowNoOverlap: '{a} and {b} never play at the same time in any clip.', lowSr: 'The two files have different sample rates: they cannot be compared.',
+    lowV_fix: 'Can be improved: {what} ({db} dB of low end)', lowV_earlier: 'Moving {b} {ms} ms earlier would help ({db} dB), but delays cannot do that',
+    lowV_aligned: 'Good: they add {db} dB of low end; moving it does not help', lowV_varies: 'No fixed point: every hit clashes differently',
+    lowV_noHits: '{a} has no clear hits in this stretch', lowV_noLow: '{b} has almost no low end when {a} plays: they do not overlap',
+    lowAdv_fix: 'In the low end, polarity and timing come first; EQ or sidechain after. Listen in mono before and after.',
+    lowAdv_earlier: 'Set “Correction” to “Move clips” to move {b} earlier, or delay {a} (and the rest of its group with it).',
+    lowAdv_aligned: 'The phase between {a} and {b} is fine. If the low end is still unclear, the problem is how they share the space, not phase.',
+    lowAdv_varies: 'Moving {b} will not fix it: it depends on the note. Decide who leads at each moment (on the hit, usually {a}) and, if needed, a gentle sidechain on {b}. Red bars are the hits that lose low end.',
+    lowAdv_none: 'Try other tracks.',
+    lowHits: 'Hit by hit ({s} s): {c} of {n} lose low end (down to {w} dB)', lowHitsNone: 'Hit by hit ({s} s): none of the {n} lose low end', lowHitsEmpty: 'Hit by hit',
+    lowDoInv: 'invert {b}', lowDoLater: 'delay {b} {ms} ms', lowDoEarlier: 'move {b} {ms} ms earlier', lowApply: 'APPLY TO {b}', lowApplied: 'Low end: {what}',
+    tour10T: '10 · Kick + bass', tour10B: 'Checks the low end of two tracks together in mono (kick and bass, or two kick mics): whether they add up or cancel hit by hit, and whether inverting or moving the second one helps. If every note clashes differently, it tells you so: moving will not fix that.'
+  },
+  ca: {
+    lowBtn: 'BOMBO + BAIX', lowBtnTip: 'Greus en mono: el bombo i el baix se sumen o es resten?', lowTitle: 'Greus en mono: bombo + baix',
+    lowSub: 'Escolta dues pistes juntes en mono, només per sota de 150 Hz, i mira si se sumen o es resten a cada cop de la primera. Pot ser bombo i baix, o dos micros o capes del bombo.',
+    lowA: 'Mana (A)', lowB: 'S’ajusta (B)', lowGo: 'COMPROVAR', lowNorm: 'normal', lowInv: 'B invertida', lowNow: 'ara', lowBest: 'millor', lowAdds: 'sumen', lowLoses: 'perden greus',
+    lowCurve: 'Suma en mono (<150 Hz) en moure {b}', lowAxis: '← {b} abans · després →', lowPress: 'Tria les dues pistes i prem Comprovar.', lowReading: 'Llegint {a} i {b}…',
+    lowSame: 'Tria dues pistes diferents.', lowNoOverlap: '{a} i {b} no sonen alhora en cap clip.', lowSr: 'Els dos fitxers tenen freqüència de mostreig diferent: no es poden comparar.',
+    lowV_fix: 'Es pot millorar: {what} ({db} dB de greus)', lowV_earlier: 'Milloraria avançant {b} {ms} ms ({db} dB), però amb retards no es pot',
+    lowV_aligned: 'Bé: sumen {db} dB de greus; moure-la no millora', lowV_varies: 'No hi ha un punt fix: cada cop xoca diferent',
+    lowV_noHits: '{a} no té cops clars en aquest tram', lowV_noLow: '{b} gairebé no té greus quan sona {a}: no es trepitgen',
+    lowAdv_fix: 'Als greus, primer polaritat i temps; després EQ o sidechain. Escolta en mono abans i després.',
+    lowAdv_earlier: 'Canvia «Correcció» a «Moure clips» per avançar {b}, o retarda {a} (i amb ella la resta del seu grup).',
+    lowAdv_aligned: 'La fase entre {a} i {b} està bé. Si tot i així els greus no s’entenen, el problema és de repartiment, no de fase.',
+    lowAdv_varies: 'Movent {b} no s’arregla: depèn de la nota. Decideix qui mana a cada moment (al cop, normalment {a}) i, si cal, un sidechain suau a {b}. Les barres vermelles són els cops que perden greus.',
+    lowAdv_none: 'Prova-ho amb altres pistes.',
+    lowHits: 'Cop a cop ({s} s): {c} de {n} perden greus (fins a {w} dB)', lowHitsNone: 'Cop a cop ({s} s): cap dels {n} perd greus', lowHitsEmpty: 'Cop a cop',
+    lowDoInv: 'invertir {b}', lowDoLater: 'retardar {b} {ms} ms', lowDoEarlier: 'avançar {b} {ms} ms', lowApply: 'APLICA A {b}', lowApplied: 'Greus: {what}',
+    tour10T: '10 · Bombo + baix', tour10B: 'Comprova els greus de dues pistes juntes en mono (bombo i baix, o dos micros del bombo): si se sumen o es resten cop a cop, i si invertir o moure la segona ho millora. Si cada nota xoca diferent, t’ho diu: això no s’arregla movent.'
+  },
+  fr: {
+    lowBtn: 'KICK + BASSE', lowBtnTip: 'Graves en mono : la grosse caisse et la basse s’additionnent-elles ou s’annulent-elles ?', lowTitle: 'Graves en mono : grosse caisse + basse',
+    lowSub: 'Écoute deux pistes ensemble en mono, seulement sous 150 Hz, et montre si elles s’additionnent ou s’annulent à chaque coup de la première. Grosse caisse et basse, ou deux micros ou couches de la grosse caisse.',
+    lowA: 'Mène (A)', lowB: 'S’ajuste (B)', lowGo: 'VÉRIFIER', lowNorm: 'normale', lowInv: 'B inversée', lowNow: 'maintenant', lowBest: 'meilleur', lowAdds: 's’additionnent', lowLoses: 'perdent du grave',
+    lowCurve: 'Somme mono (<150 Hz) en déplaçant {b}', lowAxis: '← {b} plus tôt · plus tard →', lowPress: 'Choisissez les deux pistes et appuyez sur Vérifier.', lowReading: 'Lecture de {a} et {b}…',
+    lowSame: 'Choisissez deux pistes différentes.', lowNoOverlap: '{a} et {b} ne jouent jamais en même temps dans un clip.', lowSr: 'Les deux fichiers n’ont pas la même fréquence d’échantillonnage : comparaison impossible.',
+    lowV_fix: 'Peut être amélioré : {what} ({db} dB de grave)', lowV_earlier: 'Avancer {b} de {ms} ms aiderait ({db} dB), mais les retards ne le permettent pas',
+    lowV_aligned: 'Bien : elles ajoutent {db} dB de grave ; la déplacer n’aide pas', lowV_varies: 'Pas de point fixe : chaque coup se heurte différemment',
+    lowV_noHits: '{a} n’a pas de coups nets dans ce passage', lowV_noLow: '{b} n’a presque pas de grave quand {a} joue : elles ne se chevauchent pas',
+    lowAdv_fix: 'Dans le grave, d’abord polarité et timing ; ensuite EQ ou sidechain. Écoutez en mono avant et après.',
+    lowAdv_earlier: 'Passez « Correction » à « Déplacer les clips » pour avancer {b}, ou retardez {a} (et le reste de son groupe avec elle).',
+    lowAdv_aligned: 'La phase entre {a} et {b} est bonne. Si le grave reste confus, c’est une question de partage de l’espace, pas de phase.',
+    lowAdv_varies: 'Déplacer {b} ne corrige rien : cela dépend de la note. Décidez qui mène à chaque moment (sur le coup, en général {a}) et, si besoin, un sidechain léger sur {b}. Les barres rouges sont les coups qui perdent du grave.',
+    lowAdv_none: 'Essayez d’autres pistes.',
+    lowHits: 'Coup par coup ({s} s) : {c} sur {n} perdent du grave (jusqu’à {w} dB)', lowHitsNone: 'Coup par coup ({s} s) : aucun des {n} ne perd de grave', lowHitsEmpty: 'Coup par coup',
+    lowDoInv: 'inverser {b}', lowDoLater: 'retarder {b} de {ms} ms', lowDoEarlier: 'avancer {b} de {ms} ms', lowApply: 'APPLIQUER À {b}', lowApplied: 'Graves : {what}',
+    tour10T: '10 · Kick + basse', tour10B: 'Vérifie le grave de deux pistes ensemble en mono (grosse caisse et basse, ou deux micros de grosse caisse) : s’additionnent-elles ou s’annulent-elles coup par coup, et inverser ou déplacer la seconde aide-t-il ? Si chaque note se heurte différemment, il vous le dit : déplacer ne le corrige pas.'
+  },
+  de: {
+    lowBtn: 'KICK + BASS', lowBtnTip: 'Bässe in Mono: Addieren sich Kick und Bass oder löschen sie sich aus?', lowTitle: 'Bässe in Mono: Kick + Bass',
+    lowSub: 'Hört zwei Spuren zusammen in Mono, nur unter 150 Hz, und zeigt, ob sie sich bei jedem Schlag der ersten addieren oder auslöschen. Kick und Bass, oder zwei Mikros bzw. Layer der Kick.',
+    lowA: 'Führt (A)', lowB: 'Passt sich an (B)', lowGo: 'PRÜFEN', lowNorm: 'normal', lowInv: 'B invertiert', lowNow: 'jetzt', lowBest: 'beste', lowAdds: 'addieren', lowLoses: 'verlieren Bass',
+    lowCurve: 'Mono-Summe (<150 Hz) beim Verschieben von {b}', lowAxis: '← {b} früher · später →', lowPress: 'Wähle die zwei Spuren und drücke Prüfen.', lowReading: 'Lese {a} und {b}…',
+    lowSame: 'Wähle zwei verschiedene Spuren.', lowNoOverlap: '{a} und {b} spielen in keinem Clip gleichzeitig.', lowSr: 'Die beiden Dateien haben verschiedene Abtastraten: kein Vergleich möglich.',
+    lowV_fix: 'Lässt sich verbessern: {what} ({db} dB Bass)', lowV_earlier: '{b} {ms} ms früher würde helfen ({db} dB), aber mit Verzögerungen geht das nicht',
+    lowV_aligned: 'Gut: sie addieren {db} dB Bass; Verschieben bringt nichts', lowV_varies: 'Kein fester Punkt: jeder Schlag kollidiert anders',
+    lowV_noHits: '{a} hat in diesem Abschnitt keine klaren Schläge', lowV_noLow: '{b} hat kaum Bass, wenn {a} spielt: sie überlagern sich nicht',
+    lowAdv_fix: 'Im Bass zuerst Polarität und Timing, danach EQ oder Sidechain. Vorher und nachher in Mono hören.',
+    lowAdv_earlier: 'Stelle „Korrektur“ auf „Clips verschieben“, um {b} vorzuziehen, oder verzögere {a} (und mit ihr den Rest ihrer Gruppe).',
+    lowAdv_aligned: 'Die Phase zwischen {a} und {b} stimmt. Ist der Bass trotzdem unklar, liegt es an der Aufteilung, nicht an der Phase.',
+    lowAdv_varies: 'Verschieben von {b} hilft nicht: es hängt vom Ton ab. Entscheide, wer in jedem Moment führt (beim Schlag meist {a}), und bei Bedarf eine sanfte Sidechain auf {b}. Rote Balken sind die Schläge, die Bass verlieren.',
+    lowAdv_none: 'Versuche es mit anderen Spuren.',
+    lowHits: 'Schlag für Schlag ({s} s): {c} von {n} verlieren Bass (bis {w} dB)', lowHitsNone: 'Schlag für Schlag ({s} s): keiner der {n} verliert Bass', lowHitsEmpty: 'Schlag für Schlag',
+    lowDoInv: '{b} invertieren', lowDoLater: '{b} um {ms} ms verzögern', lowDoEarlier: '{b} um {ms} ms vorziehen', lowApply: 'AUF {b} ANWENDEN', lowApplied: 'Bass: {what}',
+    tour10T: '10 · Kick + Bass', tour10B: 'Prüft den Bass zweier Spuren zusammen in Mono (Kick und Bass oder zwei Kick-Mikros): ob sie sich Schlag für Schlag addieren oder auslöschen und ob Invertieren oder Verschieben der zweiten hilft. Kollidiert jeder Ton anders, sagt es dir das: Verschieben behebt das nicht.'
+  },
+  it: {
+    lowBtn: 'CASSA + BASSO', lowBtnTip: 'Bassi in mono: cassa e basso si sommano o si cancellano?', lowTitle: 'Bassi in mono: cassa + basso',
+    lowSub: 'Ascolta due tracce insieme in mono, solo sotto i 150 Hz, e mostra se si sommano o si cancellano a ogni colpo della prima. Cassa e basso, oppure due microfoni o layer della cassa.',
+    lowA: 'Guida (A)', lowB: 'Si adatta (B)', lowGo: 'CONTROLLA', lowNorm: 'normale', lowInv: 'B invertita', lowNow: 'ora', lowBest: 'migliore', lowAdds: 'si sommano', lowLoses: 'perdono bassi',
+    lowCurve: 'Somma mono (<150 Hz) spostando {b}', lowAxis: '← {b} prima · dopo →', lowPress: 'Scegli le due tracce e premi Controlla.', lowReading: 'Lettura di {a} e {b}…',
+    lowSame: 'Scegli due tracce diverse.', lowNoOverlap: '{a} e {b} non suonano mai insieme in nessuna clip.', lowSr: 'I due file hanno frequenze di campionamento diverse: impossibile confrontarli.',
+    lowV_fix: 'Si può migliorare: {what} ({db} dB di bassi)', lowV_earlier: 'Anticipare {b} di {ms} ms aiuterebbe ({db} dB), ma con i ritardi non si può',
+    lowV_aligned: 'Bene: si sommano {db} dB di bassi; spostarla non migliora', lowV_varies: 'Nessun punto fisso: ogni colpo si scontra in modo diverso',
+    lowV_noHits: '{a} non ha colpi chiari in questo tratto', lowV_noLow: '{b} non ha quasi bassi quando suona {a}: non si pestano',
+    lowAdv_fix: 'Nei bassi, prima polarità e tempo; poi EQ o sidechain. Ascolta in mono prima e dopo.',
+    lowAdv_earlier: 'Imposta «Correzione» su «Sposta clip» per anticipare {b}, oppure ritarda {a} (e con lei il resto del suo gruppo).',
+    lowAdv_aligned: 'La fase tra {a} e {b} va bene. Se i bassi restano confusi, il problema è la ripartizione, non la fase.',
+    lowAdv_varies: 'Spostando {b} non si risolve: dipende dalla nota. Decidi chi guida in ogni momento (sul colpo, di solito {a}) e, se serve, un sidechain leggero su {b}. Le barre rosse sono i colpi che perdono bassi.',
+    lowAdv_none: 'Prova con altre tracce.',
+    lowHits: 'Colpo per colpo ({s} s): {c} su {n} perdono bassi (fino a {w} dB)', lowHitsNone: 'Colpo per colpo ({s} s): nessuno dei {n} perde bassi', lowHitsEmpty: 'Colpo per colpo',
+    lowDoInv: 'invertire {b}', lowDoLater: 'ritardare {b} di {ms} ms', lowDoEarlier: 'anticipare {b} di {ms} ms', lowApply: 'APPLICA A {b}', lowApplied: 'Bassi: {what}',
+    tour10T: '10 · Cassa + basso', tour10B: 'Controlla i bassi di due tracce insieme in mono (cassa e basso, o due microfoni della cassa): se si sommano o si cancellano colpo per colpo, e se invertire o spostare la seconda aiuta. Se ogni nota si scontra in modo diverso, te lo dice: spostando non si risolve.'
+  },
+  pt: {
+    lowBtn: 'BOMBO + BAIXO', lowBtnTip: 'Graves em mono: o bombo e o baixo somam-se ou anulam-se?', lowTitle: 'Graves em mono: bombo + baixo',
+    lowSub: 'Ouve duas faixas juntas em mono, só abaixo de 150 Hz, e mostra se se somam ou se anulam em cada batida da primeira. Pode ser bombo e baixo, ou dois micros ou camadas do bombo.',
+    lowA: 'Manda (A)', lowB: 'Ajusta-se (B)', lowGo: 'VERIFICAR', lowNorm: 'normal', lowInv: 'B invertida', lowNow: 'agora', lowBest: 'melhor', lowAdds: 'somam', lowLoses: 'perdem graves',
+    lowCurve: 'Soma em mono (<150 Hz) ao mover {b}', lowAxis: '← {b} antes · depois →', lowPress: 'Escolhe as duas faixas e carrega em Verificar.', lowReading: 'A ler {a} e {b}…',
+    lowSame: 'Escolhe duas faixas diferentes.', lowNoOverlap: '{a} e {b} nunca tocam ao mesmo tempo em nenhum clip.', lowSr: 'Os dois ficheiros têm frequências de amostragem diferentes: não se podem comparar.',
+    lowV_fix: 'Pode melhorar: {what} ({db} dB de graves)', lowV_earlier: 'Adiantar {b} {ms} ms ajudaria ({db} dB), mas com atrasos não é possível',
+    lowV_aligned: 'Bem: somam {db} dB de graves; movê-la não melhora', lowV_varies: 'Não há um ponto fixo: cada batida choca de forma diferente',
+    lowV_noHits: '{a} não tem batidas claras neste trecho', lowV_noLow: '{b} quase não tem graves quando {a} toca: não se pisam',
+    lowAdv_fix: 'Nos graves, primeiro polaridade e tempo; depois EQ ou sidechain. Ouve em mono antes e depois.',
+    lowAdv_earlier: 'Muda «Correção» para «Mover clips» para adiantar {b}, ou atrasa {a} (e com ela o resto do seu grupo).',
+    lowAdv_aligned: 'A fase entre {a} e {b} está bem. Se mesmo assim os graves não se percebem, o problema é de repartição, não de fase.',
+    lowAdv_varies: 'Mover {b} não resolve: depende da nota. Decide quem manda em cada momento (na batida, normalmente {a}) e, se for preciso, um sidechain suave em {b}. As barras vermelhas são as batidas que perdem graves.',
+    lowAdv_none: 'Experimenta com outras faixas.',
+    lowHits: 'Batida a batida ({s} s): {c} de {n} perdem graves (até {w} dB)', lowHitsNone: 'Batida a batida ({s} s): nenhuma das {n} perde graves', lowHitsEmpty: 'Batida a batida',
+    lowDoInv: 'inverter {b}', lowDoLater: 'atrasar {b} {ms} ms', lowDoEarlier: 'adiantar {b} {ms} ms', lowApply: 'APLICAR A {b}', lowApplied: 'Graves: {what}',
+    tour10T: '10 · Bombo + baixo', tour10B: 'Verifica os graves de duas faixas juntas em mono (bombo e baixo, ou dois micros do bombo): se se somam ou se anulam batida a batida, e se inverter ou mover a segunda melhora. Se cada nota choca de forma diferente, diz-to: isso não se resolve movendo.'
+  }
+});
+// Segunda parte de «invertir X + …» sin repetir el nombre.
+I18N.add({
+  es: { lowDoLater2: 'retrasarla {ms} ms', lowDoEarlier2: 'adelantarla {ms} ms' },
+  en: { lowDoLater2: 'delay it {ms} ms', lowDoEarlier2: 'move it {ms} ms earlier' },
+  ca: { lowDoLater2: 'retardar-la {ms} ms', lowDoEarlier2: 'avançar-la {ms} ms' },
+  fr: { lowDoLater2: 'la retarder de {ms} ms', lowDoEarlier2: 'l’avancer de {ms} ms' },
+  de: { lowDoLater2: 'um {ms} ms verzögern', lowDoEarlier2: 'um {ms} ms vorziehen' },
+  it: { lowDoLater2: 'ritardarla di {ms} ms', lowDoEarlier2: 'anticiparla di {ms} ms' },
+  pt: { lowDoLater2: 'atrasá-la {ms} ms', lowDoEarlier2: 'adiantá-la {ms} ms' }
+});
+// Versión 1.1: fiabilidad medida en varios tramos, micros de ambiente sin marcar y clips al inicio.
+I18N.add({
+  "es": {
+    "relSure": "Medida fiable: coincide en {n} tramos de la canción (diferencia {ms} ms).",
+    "relCheck": "Medida aceptable: en {n} tramos de la canción varía {ms} ms. Compruébala de oído.",
+    "relDoubtful": "Medida dudosa: en {n} tramos de la canción varía {ms} ms o cambia la polaridad. No se marca para corregir: compruébala de oído o prueba otra referencia.",
+    "relOne": "Medida en un solo tramo: no había más audio en común para comprobarla.",
+    "selTipDistant": "Micro de ambiente o lejano: no se marca solo, porque su retardo suele ser parte del sonido de la sala. Márcalo si quieres alinearlo.",
+    "msgClipShort": "No se puede: un clip del inicio de la sesión es más corto que el desplazamiento.",
+    "clipsStartNote": "Si hay que adelantar un clip que empieza al inicio de la sesión, no se mueve: se adelanta el audio dentro del clip y se recorta su final. Deshacer lo devuelve tal como estaba."
+  },
+  "en": {
+    "relSure": "Reliable measurement: it matches in {n} sections of the song (difference {ms} ms).",
+    "relCheck": "Acceptable measurement: it varies {ms} ms across {n} sections of the song. Check it by ear.",
+    "relDoubtful": "Doubtful measurement: it varies {ms} ms across {n} sections of the song, or the polarity changes. It isn’t ticked for correction: check it by ear or try another reference.",
+    "relOne": "Measured in one section only: there was no more shared audio to check it against.",
+    "selTipDistant": "Room or distant mic: not ticked automatically, because its delay is usually part of the room sound. Tick it if you want to align it.",
+    "msgClipShort": "Not possible: a clip at the session start is shorter than the shift.",
+    "clipsStartNote": "If a clip that starts at the session start has to move earlier, it isn’t moved: the audio is moved earlier inside the clip and its end is trimmed. Undo puts it back as it was."
+  },
+  "ca": {
+    "relSure": "Mesura fiable: coincideix en {n} trams de la cançó (diferència {ms} ms).",
+    "relCheck": "Mesura acceptable: en {n} trams de la cançó varia {ms} ms. Comprova-la d’oïda.",
+    "relDoubtful": "Mesura dubtosa: en {n} trams de la cançó varia {ms} ms o canvia la polaritat. No es marca per corregir: comprova-la d’oïda o prova una altra referència.",
+    "relOne": "Mesura en un sol tram: no hi havia més àudio en comú per comprovar-la.",
+    "selTipDistant": "Micro d’ambient o llunyà: no es marca sol, perquè el seu retard sol formar part del so de la sala. Marca’l si el vols alinear.",
+    "msgClipShort": "No es pot: un clip de l’inici de la sessió és més curt que el desplaçament.",
+    "clipsStartNote": "Si cal avançar un clip que comença a l’inici de la sessió, no es mou: s’avança l’àudio dins del clip i se’n retalla el final. Desfer el torna a deixar com estava."
+  },
+  "fr": {
+    "relSure": "Mesure fiable : elle concorde sur {n} passages du morceau (écart {ms} ms).",
+    "relCheck": "Mesure acceptable : elle varie de {ms} ms sur {n} passages du morceau. Vérifiez-la à l’oreille.",
+    "relDoubtful": "Mesure douteuse : elle varie de {ms} ms sur {n} passages du morceau, ou la polarité change. Elle n’est pas cochée pour correction : vérifiez-la à l’oreille ou essayez une autre référence.",
+    "relOne": "Mesurée sur un seul passage : il n’y avait pas d’autre audio commun pour la vérifier.",
+    "selTipDistant": "Micro d’ambiance ou éloigné : il n’est pas coché automatiquement, car son retard fait souvent partie du son de la pièce. Cochez-le si vous voulez l’aligner.",
+    "msgClipShort": "Impossible : un clip au début de la session est plus court que le décalage.",
+    "clipsStartNote": "Si un clip qui commence au début de la session doit être avancé, il n’est pas déplacé : l’audio est avancé à l’intérieur du clip et sa fin est raccourcie. Annuler le remet comme avant."
+  },
+  "de": {
+    "relSure": "Zuverlässige Messung: stimmt in {n} Abschnitten des Songs überein (Abweichung {ms} ms).",
+    "relCheck": "Brauchbare Messung: schwankt über {n} Abschnitte des Songs um {ms} ms. Prüfe sie nach Gehör.",
+    "relDoubtful": "Zweifelhafte Messung: schwankt über {n} Abschnitte des Songs um {ms} ms oder die Polarität wechselt. Sie wird nicht zur Korrektur markiert: prüfe sie nach Gehör oder versuche eine andere Referenz.",
+    "relOne": "Nur in einem Abschnitt gemessen: Es gab kein weiteres gemeinsames Audio zum Prüfen.",
+    "selTipDistant": "Raum- oder Fernmikro: wird nicht automatisch markiert, da seine Verzögerung meist zum Raumklang gehört. Markiere es, wenn du es ausrichten willst.",
+    "msgClipShort": "Nicht möglich: Ein Clip am Sessionbeginn ist kürzer als die Verschiebung.",
+    "clipsStartNote": "Muss ein Clip, der am Sessionbeginn startet, früher liegen, wird er nicht verschoben: Das Audio wird im Clip nach vorn geschoben und sein Ende gekürzt. Rückgängig stellt ihn wieder her."
+  },
+  "it": {
+    "relSure": "Misura affidabile: coincide in {n} punti del brano (differenza {ms} ms).",
+    "relCheck": "Misura accettabile: varia di {ms} ms in {n} punti del brano. Controllala a orecchio.",
+    "relDoubtful": "Misura dubbia: varia di {ms} ms in {n} punti del brano, oppure cambia la polarità. Non viene selezionata per la correzione: controllala a orecchio o prova un altro riferimento.",
+    "relOne": "Misurata in un solo punto: non c’era altro audio in comune per verificarla.",
+    "selTipDistant": "Microfono d’ambiente o lontano: non viene selezionato da solo, perché il suo ritardo di solito fa parte del suono della stanza. Selezionalo se vuoi allinearlo.",
+    "msgClipShort": "Impossibile: un clip all’inizio della sessione è più corto dello spostamento.",
+    "clipsStartNote": "Se un clip che inizia all’inizio della sessione va anticipato, non viene spostato: l’audio viene anticipato dentro il clip e la sua fine viene accorciata. Annulla lo riporta com’era."
+  },
+  "pt": {
+    "relSure": "Medição fiável: coincide em {n} trechos da música (diferença {ms} ms).",
+    "relCheck": "Medição aceitável: varia {ms} ms em {n} trechos da música. Confirme de ouvido.",
+    "relDoubtful": "Medição duvidosa: varia {ms} ms em {n} trechos da música, ou a polaridade muda. Não é marcada para corrigir: confirme de ouvido ou experimente outra referência.",
+    "relOne": "Medida num só trecho: não havia mais áudio em comum para a confirmar.",
+    "selTipDistant": "Micro de ambiente ou distante: não é marcado automaticamente, porque o seu atraso costuma fazer parte do som da sala. Marque-o se o quiser alinhar.",
+    "msgClipShort": "Não é possível: um clip no início da sessão é mais curto do que o deslocamento.",
+    "clipsStartNote": "Se for preciso adiantar um clip que começa no início da sessão, ele não é movido: o áudio é adiantado dentro do clip e o seu final é cortado. Anular repõe-no como estava."
+  }
+});
+
+// Versión 1.1: el tutorial cuenta las novedades (fiabilidad, ambientes, clips al inicio, trabajo guardado).
+I18N.add({
+  "es": {
+    "tour2B": "TODAS pone todas las pistas en una lista; POR BUSES las agrupa por bus, cada grupo con su referencia. En Corrección eliges «Retardo de pista» (no mueve nada en la línea de tiempo) o «Mover clips» (mueve los clips de verdad; te pedirá confirmación). Si un clip empieza al inicio de la sesión y hay que adelantarlo, se adelanta el audio dentro del clip y se recorta su final.",
+    "tour4B": "Pulsa ANALIZAR. Phase Align lee el audio grabado y mide el desfase y la polaridad de cada pista respecto a su referencia, y lo comprueba en otros tramos de la canción para saber si la medida es de fiar. Vuelve a analizar si cambias la referencia o editas los clips.",
+    "tour6B": "Cada fila muestra la correlación, el desfase y el estado: EN FASE, PARCIAL, DESFASADA, INVERTIDA o SIN RELACIÓN. ≈ junto al desfase: compruébalo de oído; ?: medida dudosa. Las dudosas y los micros de ambiente no se marcan solos. El botón + / Ø invierte la polaridad. Marca las pistas que quieras corregir y pulsa una fila para verla a la derecha.",
+    "tour9B": "«Aplicar a seleccionadas» corrige las pistas marcadas (antes te enseña la lista de cambios). «Deshacer» vuelve atrás el último cambio de Phase Align. Tus ajustes, las pistas marcadas y el historial de Deshacer se guardan con la sesión: siguen ahí al cerrar la ventana o al actualizar Phase Align. Puedes volver a ver este tutorial con el botón ?."
+  },
+  "en": {
+    "tour2B": "ALL puts every track in one list; BY BUS groups them by bus, each group with its own reference. In Correction choose “Track delay” (nothing moves on the timeline) or “Move clips” (really moves the clips; it asks you to confirm). If a clip at the session start has to go earlier, its audio moves earlier inside the clip and its end is trimmed.",
+    "tour4B": "Press ANALYSE. Phase Align reads the recorded audio and measures each track’s offset and polarity against its reference, then checks it in other parts of the song to know whether the measurement can be trusted. Analyse again if you change the reference or edit clips.",
+    "tour6B": "Each row shows the correlation, the offset and the state: IN PHASE, PARTIAL, OUT OF PHASE, INVERTED or UNRELATED. ≈ next to the offset: check it by ear; ?: doubtful measurement. Doubtful tracks and room mics aren’t ticked automatically. The + / Ø button flips polarity. Tick the tracks you want to correct and click a row to see it on the right.",
+    "tour9B": "“Apply to selected” corrects the ticked tracks (it shows the list of changes first). “Undo” reverts Phase Align’s last change. Your settings, ticked tracks and Undo history are kept with the session: they’re still there after closing the window or updating Phase Align. You can see this tutorial again with the ? button."
+  },
+  "ca": {
+    "tour2B": "TOTES posa totes les pistes en una llista; PER BUSOS les agrupa per bus, cada grup amb la seva referència. A Correcció tries «Retard de pista» (no mou res a la línia de temps) o «Moure clips» (mou els clips de debò; et demanarà confirmació). Si cal avançar un clip que comença a l'inici de la sessió, s'avança l'àudio dins del clip i se'n retalla el final.",
+    "tour4B": "Prem ANALITZAR. Phase Align llegeix l'àudio gravat i mesura el desfasament i la polaritat de cada pista respecte a la seva referència, i ho comprova en altres trams de la cançó per saber si la mesura és fiable. Torna a analitzar si canvies la referència o edites els clips.",
+    "tour6B": "Cada fila mostra la correlació, el desfasament i l'estat: EN FASE, PARCIAL, DESFASADA, INVERTIDA o SENSE RELACIÓ. ≈ al costat del desfasament: comprova-ho d'oïda; ?: mesura dubtosa. Les dubtoses i els micros d'ambient no es marquen sols. El botó + / Ø inverteix la polaritat. Marca les pistes que vulguis corregir i prem una fila per veure-la a la dreta.",
+    "tour9B": "«Aplicar a les seleccionades» corregeix les pistes marcades (abans t'ensenya la llista de canvis). «Desfer» tira enrere l'últim canvi de Phase Align. Els teus ajustos, les pistes marcades i l'historial de Desfer es guarden amb la sessió: hi continuen en tancar la finestra o en actualitzar Phase Align. Pots tornar a veure aquest tutorial amb el botó ?."
+  },
+  "fr": {
+    "tour2B": "TOUTES met toutes les pistes dans une liste ; PAR BUS les regroupe par bus, chaque groupe avec sa référence. Dans Correction, choisissez « Retard de piste » (rien ne bouge sur la timeline) ou « Déplacer les clips » (déplace vraiment les clips ; confirmation demandée). Si un clip au début de la session doit être avancé, son audio est avancé à l’intérieur du clip et sa fin est raccourcie.",
+    "tour4B": "Appuyez sur ANALYSER. Phase Align lit l’audio enregistré et mesure le décalage et la polarité de chaque piste par rapport à sa référence, puis le vérifie sur d’autres passages du morceau pour savoir si la mesure est fiable. Réanalysez si vous changez la référence ou modifiez les clips.",
+    "tour6B": "Chaque ligne montre la corrélation, le décalage et l’état : EN PHASE, PARTIEL, DÉPHASÉE, INVERSÉE ou SANS RAPPORT. ≈ à côté du décalage : vérifiez à l’oreille ; ? : mesure douteuse. Les mesures douteuses et les micros d’ambiance ne sont pas cochés automatiquement. Le bouton + / Ø inverse la polarité. Cochez les pistes à corriger et cliquez sur une ligne pour la voir à droite.",
+    "tour9B": "« Appliquer à la sélection » corrige les pistes cochées (la liste des changements s’affiche d’abord). « Annuler » revient sur le dernier changement de Phase Align. Vos réglages, les pistes cochées et l’historique d’Annuler sont gardés avec la session : ils restent après avoir fermé la fenêtre ou mis à jour Phase Align. Revoyez ce tutoriel avec le bouton ?."
+  },
+  "de": {
+    "tour2B": "ALLE zeigt alle Spuren in einer Liste; NACH BUS gruppiert sie nach Bus, jede Gruppe mit eigener Referenz. Unter Korrektur wählst du „Spurverzögerung“ (auf der Timeline bewegt sich nichts) oder „Clips verschieben“ (verschiebt die Clips wirklich; mit Rückfrage). Muss ein Clip am Sessionbeginn früher liegen, wird das Audio im Clip nach vorn geschoben und sein Ende gekürzt.",
+    "tour4B": "Drücke ANALYSIEREN. Phase Align liest das aufgenommene Audio und misst Versatz und Polarität jeder Spur gegenüber ihrer Referenz und prüft das in anderen Abschnitten des Songs, um zu wissen, ob die Messung zuverlässig ist. Analysiere erneut, wenn du die Referenz änderst oder Clips bearbeitest.",
+    "tour6B": "Jede Zeile zeigt Korrelation, Versatz und Zustand: IN PHASE, TEILWEISE, PHASENVERSCHOBEN, INVERTIERT oder KEIN BEZUG. ≈ neben dem Versatz: nach Gehör prüfen; ?: zweifelhafte Messung. Zweifelhafte Spuren und Raummikros werden nicht automatisch angehakt. Die Taste + / Ø dreht die Polarität. Hake die zu korrigierenden Spuren an und klicke eine Zeile, um sie rechts zu sehen.",
+    "tour9B": "„Auf Auswahl anwenden“ korrigiert die angehakten Spuren (zeigt vorher die Liste der Änderungen). „Rückgängig“ nimmt die letzte Änderung von Phase Align zurück. Deine Einstellungen, die angehakten Spuren und der Rückgängig-Verlauf bleiben mit der Session gespeichert, auch nach dem Schließen des Fensters oder einem Update von Phase Align. Mit der Taste ? siehst du dieses Tutorial wieder."
+  },
+  "it": {
+    "tour2B": "TUTTE mette tutte le tracce in un elenco; PER BUS le raggruppa per bus, ogni gruppo con il suo riferimento. In Correzione scegli «Ritardo traccia» (nulla si muove sulla timeline) o «Sposta clip» (sposta davvero le clip; chiede conferma). Se una clip all’inizio della sessione va anticipata, l’audio viene anticipato dentro la clip e la sua fine viene accorciata.",
+    "tour4B": "Premi ANALIZZA. Phase Align legge l’audio registrato e misura sfasamento e polarità di ogni traccia rispetto al suo riferimento, poi lo verifica in altri punti del brano per sapere se la misura è affidabile. Rianalizza se cambi il riferimento o modifichi le clip.",
+    "tour6B": "Ogni riga mostra correlazione, sfasamento e stato: IN FASE, PARZIALE, FUORI FASE, INVERTITA o NESSUNA RELAZIONE. ≈ accanto allo sfasamento: controllalo a orecchio; ?: misura dubbia. Le misure dubbie e i microfoni d’ambiente non vengono spuntati da soli. Il pulsante + / Ø inverte la polarità. Spunta le tracce da correggere e clicca una riga per vederla a destra.",
+    "tour9B": "«Applica alle selezionate» corregge le tracce spuntate (prima mostra l’elenco delle modifiche). «Annulla» torna indietro sull’ultima modifica di Phase Align. Le tue impostazioni, le tracce spuntate e la cronologia di Annulla restano salvate con la sessione, anche chiudendo la finestra o aggiornando Phase Align. Puoi rivedere questo tutorial con il pulsante ?."
+  },
+  "pt": {
+    "tour2B": "TODAS põe todas as faixas numa lista; POR BUS agrupa-as por bus, cada grupo com a sua referência. Em Correção escolha «Atraso de faixa» (nada se move na linha do tempo) ou «Mover clips» (move os clips de verdade; pede confirmação). Se for preciso adiantar um clip no início da sessão, o áudio é adiantado dentro do clip e o seu final é cortado.",
+    "tour4B": "Prima ANALISAR. O Phase Align lê o áudio gravado e mede o desfasamento e a polaridade de cada faixa em relação à sua referência, e confirma-o noutros trechos da música para saber se a medição é fiável. Volte a analisar se mudar a referência ou editar os clips.",
+    "tour6B": "Cada linha mostra a correlação, o desfasamento e o estado: EM FASE, PARCIAL, DESFASADA, INVERTIDA ou SEM RELAÇÃO. ≈ junto ao desfasamento: confirme de ouvido; ?: medição duvidosa. As duvidosas e os micros de ambiente não são marcados automaticamente. O botão + / Ø inverte a polaridade. Marque as faixas que quer corrigir e clique numa linha para a ver à direita.",
+    "tour9B": "«Aplicar às selecionadas» corrige as faixas marcadas (antes mostra a lista de alterações). «Desfazer» anula a última alteração do Phase Align. As suas definições, as faixas marcadas e o histórico de Desfazer ficam guardados com a sessão: continuam lá ao fechar a janela ou ao atualizar o Phase Align. Pode voltar a ver este tutorial com o botão ?."
+  }
+});

@@ -309,3 +309,45 @@ describe('Grupos por bus y referencia automática', () => {
     expect(L.alignmentPlan(rows)).toEqual([]);
   });
 });
+
+describe('Graves en mono (bombo + bajo)', () => {
+  /** Bombo sintético: golpes de 55 Hz que caen, cada 0,5 s, con un clic arriba. */
+  const golpes = (n, sr, { hz = 55, dMs = 0, sgn = 1, cada = 0.5 } = {}) => {
+    const x = new Float32Array(n), d = Math.round((dMs / 1000) * sr);
+    for (let t0 = Math.round(0.1 * sr); t0 < n; t0 += Math.round(cada * sr)) for (let i = 0; i < 0.25 * sr; i++) { const j = t0 + d + i; if (j >= 0 && j < n) x[j] += sgn * Math.exp(-i / (0.06 * sr)) * (Math.sin((2 * Math.PI * hz * i) / sr) + 0.2 * Math.sin((2 * Math.PI * 3000 * i) / sr)); }
+    return x;
+  };
+  const n = SR * 6;
+  it('dos micros del mismo bombo en fase: se suman casi +3 dB y no hay nada que hacer', () => {
+    const r = L.lowEnd(golpes(n, SR), golpes(n, SR), SR), v = L.lowVerdict(r, { minMs: 0 });
+    expect(v.kind).toBe('aligned'); expect(v.now.db).toBeGreaterThan(2.8); expect(v.cancel).toBe(0); expect(r.n).toBeGreaterThan(8);
+  });
+  it('el segundo micro invertido: se restan, y la solución es invertirlo sin moverlo', () => {
+    const v = L.lowVerdict(L.lowEnd(golpes(n, SR), golpes(n, SR, { sgn: -1 }), SR), { minMs: 0 });
+    expect(v.kind).toBe('fix'); expect(v.now.db).toBeLessThan(-6); expect(v.best.inv).toBe(true); expect(Math.abs(v.best.ms)).toBeLessThan(0.2); expect(v.cancel).toBe(v.n);
+  });
+  it('el segundo micro llega 3 ms tarde: hay que adelantarlo; con retardos no se puede («Mover clips»)', () => {
+    const r = L.lowEnd(golpes(n, SR), golpes(n, SR, { dMs: 3, sgn: -1 }), SR);
+    const libre = L.lowVerdict(r, {}), conRetardos = L.lowVerdict(r, { minMs: 0 });
+    expect(libre.kind).toBe('fix'); expect(Math.abs(libre.best.ms + 3)).toBeLessThanOrEqual(0.6); expect(libre.best.inv).toBe(true); // a ±0,6 ms la suma cambia < 0,05 dB: mueve lo mínimo
+    expect(libre.best.db).toBeGreaterThanOrEqual(Math.max(...r.inv) - 0.05);
+    expect(['earlier', 'fix']).toContain(conRetardos.kind); expect(Math.abs(conRetardos.free.ms + 3)).toBeLessThanOrEqual(0.6);
+    if (conRetardos.kind === 'fix') expect(conRetardos.best.ms).toBeGreaterThanOrEqual(0);
+  });
+  it('bajo con notas distintas en cada golpe: no hay un desplazamiento fijo', () => {
+    const b = new Float32Array(n), notas = [41, 49, 55, 62, 73, 44, 58, 65, 52, 47, 69, 39];
+    for (let k = 0; k * 0.5 * SR < n; k++) { const f = notas[k % notas.length], t0 = Math.round((0.1 + k * 0.5) * SR); for (let i = 0; i < 0.45 * SR && t0 + i < n; i++) b[t0 + i] += 0.8 * Math.sin((2 * Math.PI * f * i) / SR + k); }
+    const v = L.lowVerdict(L.lowEnd(golpes(n, SR), b, SR), { minMs: 0 });
+    expect(v.kind).toBe('varies'); expect(v.cancel).toBeGreaterThan(0);
+  });
+  it('sin golpes o sin graves en B', () => {
+    expect(L.lowVerdict(L.lowEnd(new Float32Array(n), golpes(n, SR), SR)).kind).toBe('noHits');
+    const agudo = new Float32Array(n).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 4000 * i) / SR));
+    expect(L.lowVerdict(L.lowEnd(golpes(n, SR), agudo, SR)).kind).toBe('noLow');
+  });
+  it('la ganancia de ahora sigue al retardo y la polaridad actuales', () => {
+    const r = L.lowEnd(golpes(n, SR), golpes(n, SR, { dMs: 2 }), SR);
+    expect(L.lowVerdict(r, { nowMs: -2 }).now.db).toBeGreaterThan(2.8); // B ya va 2 ms antes: compensa
+    expect(L.lowVerdict(r, { nowMs: -2, nowInv: true }).now.db).toBeLessThan(-6);
+  });
+});
