@@ -360,6 +360,17 @@ const AddOnLogic = {
   },
 
   // ---------- Pistas ----------
+  /**
+   * Micros de ambiente o lejanos (sala, room, amb, far, hall, chamber, trash…). Su retardo suele ser
+   * parte del sonido (da profundidad), así que se analizan pero no se marcan solos para corregir.
+   */
+  DISTANT: /\b(rooms?|rm|amb|ambs|ambien(t|ce|te)s?|far|distant|lejan[oa]s?|hall|sala|chamber|trash|crush)\b|room|ambien/,
+
+  /** ¿Es un micro de ambiente o lejano, por su nombre? */
+  isDistant(name) {
+    return AddOnLogic.DISTANT.test(String(name ?? '').toLowerCase());
+  },
+
   /** Rol de una pista según su nombre (clave de texto): kick, snare, tom, hihat, overhead, room, bass, guitar, keys, vocal… */
   role(name) {
     const n = String(name ?? '').toLowerCase();
@@ -369,7 +380,7 @@ const AddOnLogic = {
       ['roleTom', /\btom|floor/],
       ['roleHihat', /\b(hh|hat|hihat|hi-hat|charles)\b|hihat|hi-hat/],
       ['roleOverhead', /\b(oh|ovh|overhead|over)\b|overhead|ovh/],
-      ['roleRoom', /\broom|amb(ient|iente)?\b/],
+      ['roleRoom', AddOnLogic.DISTANT],
       ['roleCymbal', /\bride|crash|cymbal|plato/],
       ['roleBass', /\b(bass|bajo|bss|bs)\b|bass|bajo/],
       ['roleGuitar', /\b(gtr|guit|guitar|guitarra|acc|acoustic)\b|guit|gtr|acc_/],
@@ -466,6 +477,95 @@ const AddOnLogic = {
     let best = sum, bestB = 0;
     for (let b = wb; b < nb; b++) { sum += e[b] - e[b - wb]; if (sum > best) { best = sum; bestB = b - wb + 1; } }
     return { start: Math.min(bestB * block, x.length - len), length: len };
+  },
+
+  // ---------- Comprobación en varios tramos ----------
+  /** Tramos de comprobación: cuántos, además del principal, y de cuántos segundos como mucho. */
+  CHECKS: 2,
+  CHECK_SECONDS: 5,
+
+  /**
+   * Las `count` ventanas de `seconds` con más energía dentro de x, sin solaparse, de más a menos fuerte:
+   * [{ start, length }] en muestras. Bloques de 0,25 s; la primera es la misma que da loudestWindow.
+   */
+  loudWindows(x, sampleRate, seconds, count) {
+    const len = Math.min(x.length, Math.round(seconds * sampleRate));
+    if (len >= x.length) return [{ start: 0, length: x.length }];
+    const block = Math.max(1, Math.round(sampleRate * 0.25));
+    const nb = Math.floor(x.length / block);
+    const wb = Math.max(1, Math.floor(len / block));
+    const e = new Float64Array(nb);
+    for (let b = 0; b < nb; b++) { let s = 0; const o = b * block; for (let i = 0; i < block; i++) s += x[o + i] * x[o + i]; e[b] = s; }
+    const sums = [];
+    let sum = 0;
+    for (let b = 0; b < wb && b < nb; b++) sum += e[b];
+    sums.push(sum);
+    for (let b = wb; b < nb; b++) { sum += e[b] - e[b - wb]; sums.push(sum); }
+    const taken = [];
+    while (taken.length < count) {
+      let best = -1, bestB = -1;
+      for (let b = 0; b < sums.length; b++) {
+        if (taken.some((t) => Math.abs(t - b) < wb)) continue; // se solaparía con otra ya elegida
+        if (sums[b] > best) { best = sums[b]; bestB = b; }
+      }
+      if (bestB < 0 || !(best > 0)) break;
+      taken.push(bestB);
+    }
+    if (!taken.length) taken.push(0);
+    return taken.map((b) => ({ start: Math.min(b * block, x.length - len), length: len }));
+  },
+
+  /** Dispersión (ms) por debajo de la cual una medida es fiable o aceptable. 0,05 ms ≈ 18° a 1 kHz. */
+  RELIABLE_MS: 0.05,
+  ACCEPTABLE_MS: 0.25,
+
+  /**
+   * Fiabilidad del retardo de una pista a partir de lo medido en varios tramos de la canción.
+   * measures: [{ lag (muestras), corr (con signo) }] de los tramos con señal relacionada.
+   * Si los tramos no coinciden en el retardo, o en la polaridad, la medida no es de fiar.
+   * Devuelve { level: 'sure' | 'check' | 'doubtful', spreadMs, n } o null con menos de dos tramos.
+   */
+  reliability(measures, sampleRate) {
+    const v = measures.filter((m) => Number.isFinite(m.lag) && Number.isFinite(m.corr) && Math.abs(m.corr) >= AddOnLogic.UNRELATED);
+    if (v.length < 2) return null;
+    const lags = v.map((m) => m.lag);
+    const spreadMs = ((Math.max(...lags) - Math.min(...lags)) / sampleRate) * 1000;
+    const flips = new Set(v.map((m) => m.corr < 0)).size > 1;
+    const level = flips ? 'doubtful' : spreadMs <= AddOnLogic.RELIABLE_MS + 1e-9 ? 'sure' : spreadMs <= AddOnLogic.ACCEPTABLE_MS + 1e-9 ? 'check' : 'doubtful';
+    return { level, spreadMs, n: v.length };
+  },
+
+  /** ¿Se marca la pista para corregir al terminar el análisis? */
+  preselect({ state, reliability, name }) {
+    if (!['partial', 'outOfPhase', 'inverted'].includes(state)) return false;
+    if (reliability?.level === 'doubtful') return false;
+    return !AddOnLogic.isDistant(name);
+  },
+
+  // ---------- Mover el audio dentro de un clip ----------
+  /**
+   * Adelanta `ms` el audio de un clip SIN mover el clip: le recorta `ms` del final y desliza el audio
+   * dentro (clip.slip). Sirve para el clip que está al inicio de la sesión, que no se puede mover antes
+   * de 0: el efecto es el mismo que moverlo y cortar lo que quedaría antes del inicio.
+   * Devuelve el `stop` (ticks) original, para poder deshacerlo con slipBack.
+   */
+  async slipEarlier(clip, ms, tl) {
+    const start = clip.start.value, stop = clip.stop.value;
+    const s0 = tl.seconds(start), s1 = tl.seconds(stop);
+    if (!(ms > 0)) return stop;
+    if (s1 - s0 <= ms / 1000 + 0.001) throw Object.assign(new Error('clip too short'), { code: 'clipShort' });
+    await clip.trim(start, Math.round(tl.tickAtSeconds(s1 - ms / 1000)));
+    await clip.slip(-Math.round(ms * 1e6));
+    return stop;
+  },
+
+  /** Deshace slipEarlier: retrasa `ms` el audio dentro del clip y le devuelve el final (sin pasar de `stopTick`). */
+  async slipBack(clip, ms, tl, stopTick) {
+    if (!(ms > 0)) return;
+    await clip.slip(Math.round(ms * 1e6));
+    let to = Math.round(tl.tickAtSeconds(tl.seconds(clip.stop.value) + ms / 1000));
+    if (Number.isFinite(stopTick)) to = Math.min(to, stopTick);
+    if (to > clip.stop.value) await clip.trim(clip.start.value, to);
   },
 
   /** Mezcla a mono de un AudioBuffer (o lista de canales) entre [start, start+len), con ceros fuera. */

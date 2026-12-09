@@ -32,4 +32,10 @@ When bumping the version, also update `?v=` on the `<script>` tags in `index.htm
 - `latency_offset` (track delay) is in ms; positive values delay the track exactly; **negative values are stored but do nothing**.
 - A per-track `session.bounce` ignores the track delay; use a main-mix export to measure it.
 - `Clip.move` has sub-sample precision (96e9 ticks per beat). LUNA silently clamps a clip moved before 0, so Phase Align checks first. Moves are not wrapped in `session.transaction` (a batch holds the pushes `clip.move` waits for).
-- `clip.slip` fails when the clip already spans its whole source file (normal for recorded takes), so it isn't used.
+- `clip.slip` fails when the clip already spans its whole source file (normal for recorded takes). To move a clip at 0 earlier, Phase Align first trims its end by the same amount and then slips (`AddOnLogic.slipEarlier`); `slipBack` undoes it. Not yet checked in a real LUNA: try it before a release.
+
+## What is saved where
+
+- **Preferences** (`mode`, `range`, `view`, `window`, `tol`, `speed`, `method`, `tab`, `tourSeen`, `lang`): `luna.preferences.context('com.juanbru.phasealign')`, which LUNA keeps on disk whatever the add-on version, plus `localStorage` as a cache. On connect LUNA's values win; values found only in `localStorage` (versions up to 1.0.0) are copied to LUNA.
+- **Work in a session**: `session.storage.context('com.juanbru.phasealign.session')`, record `work`, fields `refs`, `selected`, `undo` (last 50), `clipShift`, `slipped`. Saved with the session, not undoable. Nothing is written before it has been read (`workReady`).
+- Keep these names and field formats across versions; if a format has to change, read the old one too.

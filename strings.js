@@ -1500,3 +1500,70 @@ I18N.add({
   it: { msgDoneGroups: (p) => `Analisi pronta: ${p.n} tracce in ${p.g} ${p.g == 1 ? 'gruppo' : 'gruppi'} in ${p.s} s` },
   pt: { msgDoneGroups: (p) => `Análise pronta: ${p.n} faixas em ${p.g} ${p.g == 1 ? 'grupo' : 'grupos'} em ${p.s} s` },
 });
+
+// Versión 1.1: fiabilidad medida en varios tramos, micros de ambiente sin marcar y clips al inicio.
+I18N.add({
+  "es": {
+    "relSure": "Medida fiable: coincide en {n} tramos de la canción (diferencia {ms} ms).",
+    "relCheck": "Medida aceptable: en {n} tramos de la canción varía {ms} ms. Compruébala de oído.",
+    "relDoubtful": "Medida dudosa: en {n} tramos de la canción varía {ms} ms o cambia la polaridad. No se marca para corregir: compruébala de oído o prueba otra referencia.",
+    "relOne": "Medida en un solo tramo: no había más audio en común para comprobarla.",
+    "selTipDistant": "Micro de ambiente o lejano: no se marca solo, porque su retardo suele ser parte del sonido de la sala. Márcalo si quieres alinearlo.",
+    "msgClipShort": "No se puede: un clip del inicio de la sesión es más corto que el desplazamiento.",
+    "clipsStartNote": "Si hay que adelantar un clip que empieza al inicio de la sesión, no se mueve: se adelanta el audio dentro del clip y se recorta su final. Deshacer lo devuelve tal como estaba."
+  },
+  "en": {
+    "relSure": "Reliable measurement: it matches in {n} sections of the song (difference {ms} ms).",
+    "relCheck": "Acceptable measurement: it varies {ms} ms across {n} sections of the song. Check it by ear.",
+    "relDoubtful": "Doubtful measurement: it varies {ms} ms across {n} sections of the song, or the polarity changes. It isn’t ticked for correction: check it by ear or try another reference.",
+    "relOne": "Measured in one section only: there was no more shared audio to check it against.",
+    "selTipDistant": "Room or distant mic: not ticked automatically, because its delay is usually part of the room sound. Tick it if you want to align it.",
+    "msgClipShort": "Not possible: a clip at the session start is shorter than the shift.",
+    "clipsStartNote": "If a clip that starts at the session start has to move earlier, it isn’t moved: the audio is moved earlier inside the clip and its end is trimmed. Undo puts it back as it was."
+  },
+  "ca": {
+    "relSure": "Mesura fiable: coincideix en {n} trams de la cançó (diferència {ms} ms).",
+    "relCheck": "Mesura acceptable: en {n} trams de la cançó varia {ms} ms. Comprova-la d’oïda.",
+    "relDoubtful": "Mesura dubtosa: en {n} trams de la cançó varia {ms} ms o canvia la polaritat. No es marca per corregir: comprova-la d’oïda o prova una altra referència.",
+    "relOne": "Mesura en un sol tram: no hi havia més àudio en comú per comprovar-la.",
+    "selTipDistant": "Micro d’ambient o llunyà: no es marca sol, perquè el seu retard sol formar part del so de la sala. Marca’l si el vols alinear.",
+    "msgClipShort": "No es pot: un clip de l’inici de la sessió és més curt que el desplaçament.",
+    "clipsStartNote": "Si cal avançar un clip que comença a l’inici de la sessió, no es mou: s’avança l’àudio dins del clip i se’n retalla el final. Desfer el torna a deixar com estava."
+  },
+  "fr": {
+    "relSure": "Mesure fiable : elle concorde sur {n} passages du morceau (écart {ms} ms).",
+    "relCheck": "Mesure acceptable : elle varie de {ms} ms sur {n} passages du morceau. Vérifiez-la à l’oreille.",
+    "relDoubtful": "Mesure douteuse : elle varie de {ms} ms sur {n} passages du morceau, ou la polarité change. Elle n’est pas cochée pour correction : vérifiez-la à l’oreille ou essayez une autre référence.",
+    "relOne": "Mesurée sur un seul passage : il n’y avait pas d’autre audio commun pour la vérifier.",
+    "selTipDistant": "Micro d’ambiance ou éloigné : il n’est pas coché automatiquement, car son retard fait souvent partie du son de la pièce. Cochez-le si vous voulez l’aligner.",
+    "msgClipShort": "Impossible : un clip au début de la session est plus court que le décalage.",
+    "clipsStartNote": "Si un clip qui commence au début de la session doit être avancé, il n’est pas déplacé : l’audio est avancé à l’intérieur du clip et sa fin est raccourcie. Annuler le remet comme avant."
+  },
+  "de": {
+    "relSure": "Zuverlässige Messung: stimmt in {n} Abschnitten des Songs überein (Abweichung {ms} ms).",
+    "relCheck": "Brauchbare Messung: schwankt über {n} Abschnitte des Songs um {ms} ms. Prüfe sie nach Gehör.",
+    "relDoubtful": "Zweifelhafte Messung: schwankt über {n} Abschnitte des Songs um {ms} ms oder die Polarität wechselt. Sie wird nicht zur Korrektur markiert: prüfe sie nach Gehör oder versuche eine andere Referenz.",
+    "relOne": "Nur in einem Abschnitt gemessen: Es gab kein weiteres gemeinsames Audio zum Prüfen.",
+    "selTipDistant": "Raum- oder Fernmikro: wird nicht automatisch markiert, da seine Verzögerung meist zum Raumklang gehört. Markiere es, wenn du es ausrichten willst.",
+    "msgClipShort": "Nicht möglich: Ein Clip am Sessionbeginn ist kürzer als die Verschiebung.",
+    "clipsStartNote": "Muss ein Clip, der am Sessionbeginn startet, früher liegen, wird er nicht verschoben: Das Audio wird im Clip nach vorn geschoben und sein Ende gekürzt. Rückgängig stellt ihn wieder her."
+  },
+  "it": {
+    "relSure": "Misura affidabile: coincide in {n} punti del brano (differenza {ms} ms).",
+    "relCheck": "Misura accettabile: varia di {ms} ms in {n} punti del brano. Controllala a orecchio.",
+    "relDoubtful": "Misura dubbia: varia di {ms} ms in {n} punti del brano, oppure cambia la polarità. Non viene selezionata per la correzione: controllala a orecchio o prova un altro riferimento.",
+    "relOne": "Misurata in un solo punto: non c’era altro audio in comune per verificarla.",
+    "selTipDistant": "Microfono d’ambiente o lontano: non viene selezionato da solo, perché il suo ritardo di solito fa parte del suono della stanza. Selezionalo se vuoi allinearlo.",
+    "msgClipShort": "Impossibile: un clip all’inizio della sessione è più corto dello spostamento.",
+    "clipsStartNote": "Se un clip che inizia all’inizio della sessione va anticipato, non viene spostato: l’audio viene anticipato dentro il clip e la sua fine viene accorciata. Annulla lo riporta com’era."
+  },
+  "pt": {
+    "relSure": "Medição fiável: coincide em {n} trechos da música (diferença {ms} ms).",
+    "relCheck": "Medição aceitável: varia {ms} ms em {n} trechos da música. Confirme de ouvido.",
+    "relDoubtful": "Medição duvidosa: varia {ms} ms em {n} trechos da música, ou a polaridade muda. Não é marcada para corrigir: confirme de ouvido ou experimente outra referência.",
+    "relOne": "Medida num só trecho: não havia mais áudio em comum para a confirmar.",
+    "selTipDistant": "Micro de ambiente ou distante: não é marcado automaticamente, porque o seu atraso costuma fazer parte do som da sala. Marque-o se o quiser alinhar.",
+    "msgClipShort": "Não é possível: um clip no início da sessão é mais curto do que o deslocamento.",
+    "clipsStartNote": "Se for preciso adiantar um clip que começa no início da sessão, ele não é movido: o áudio é adiantado dentro do clip e o seu final é cortado. Anular repõe-no como estava."
+  }
+});

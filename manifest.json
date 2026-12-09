@@ -2,7 +2,7 @@
     "package_name": "Phase Align",
     "id": "com.juanbru.phasealign",
     "title": "Phase Align",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "manufacturer": "Juan Bru",
     "description": "Finds out whether your recorded tracks are in phase with a reference track and aligns them by delay and polarity, automatically or by hand, with overlaid waveforms.",
     "categories": [
