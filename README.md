@@ -29,6 +29,17 @@ Check whether the recorded tracks of your session are in phase and line them up.
 
 Every change can be undone with Phase Align's **Undo** button.
 
+### What's new
+
+**1.2.1**
+- Built with the LUNA Builder SDK 3.1.3, for LUNA 3.1.3. No change in how it works.
+
+**1.2.0**
+- Every measurement is checked in other parts of the song and marked reliable, acceptable or doubtful.
+- Room and distant mics aren't ticked for correction automatically.
+- Kick + bass in mono, low end only.
+- Your work is saved in the session.
+
 ### Installing
 
 Download **`phase-align.lunaaddon`** from the [latest release](https://github.com/humphrey6120-bit/phase-align/releases/latest) and double-click it; LUNA asks to add it. Open it from **Add Ons > Windows > Phase Align**. Requires LUNA 3.1.2 or later.
