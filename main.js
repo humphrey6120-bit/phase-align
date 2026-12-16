@@ -8,11 +8,11 @@ const $ = (id) => document.getElementById(id);
 const L = AddOnLogic;
 const ID = 'com.juanbru.phasealign';
 const t = (k, p) => I18N.t(k, p);
-// Preferencias: en las de LUNA (luna.preferences, en disco en este ordenador, no dependen de la versión
+// Preferencias: en las de LUNA (luna.storage, en disco en este ordenador, no dependen de la versión
 // del add-on, así que sobreviven a las actualizaciones) y en localStorage como copia rápida para pintar
 // antes de conectar. Al conectar, las de LUNA mandan; las que solo estaban en localStorage se pasan a LUNA.
 const PREF_KEYS = ['mode', 'range', 'view', 'window', 'tol', 'speed', 'method', 'tab', 'tourSeen', 'lang'];
-let prefs = null; // luna.preferences.context(ID), cuando hay conexión
+let prefs = null; // luna.storage.context(ID), cuando hay conexión
 const store = {
   get(k, d) { try { return localStorage.getItem(`${ID}.${k}`) ?? d; } catch { return d; } },
   set(k, v) {
@@ -1270,7 +1270,8 @@ async function togglePolarity(e) {
 /** Lee las preferencias de LUNA y las aplica; las que solo había en localStorage las pasa a LUNA. */
 async function loadPrefs() {
   try {
-    const ctx = luna.preferences.context(ID);
+    // luna.storage desde el SDK 3.1.3; lee y escribe los mismos valores que luna.preferences.
+    const ctx = (luna.storage ?? luna.preferences).context(ID);
     for (const k of PREF_KEYS) {
       const v = await ctx.get(k);
       let local = null;
