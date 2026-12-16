@@ -9,7 +9,7 @@
 | `strings.js`, `i18n.js` | UI texts in 7 languages |
 | `fonts/` | Barlow and Barlow Condensed (SIL OFL 1.1) |
 | `icon.png` | 1024 px icon, made from `icon.svg` |
-| `vendor/luna.global.js` | `@uaudio/luna-builder-sdk` 3.1.2 Update 1 |
+| `vendor/luna.global.js` | `@uaudio/luna-builder-sdk` 3.1.3 |
 
 ```sh
 npm install
@@ -36,6 +36,6 @@ When bumping the version, also update `?v=` on the `<script>` tags in `index.htm
 
 ## What is saved where
 
-- **Preferences** (`mode`, `range`, `view`, `window`, `tol`, `speed`, `method`, `tab`, `tourSeen`, `lang`): `luna.preferences.context('com.juanbru.phasealign')`, which LUNA keeps on disk whatever the add-on version, plus `localStorage` as a cache. On connect LUNA's values win; values found only in `localStorage` (versions up to 1.0.0) are copied to LUNA.
+- **Preferences** (`mode`, `range`, `view`, `window`, `tol`, `speed`, `method`, `tab`, `tourSeen`, `lang`): `luna.storage.context('com.juanbru.phasealign')` (the SDK's new name for `luna.preferences.context`, same values), which LUNA keeps on disk whatever the add-on version, plus `localStorage` as a cache. On connect LUNA's values win; values found only in `localStorage` (versions up to 1.0.0) are copied to LUNA.
 - **Work in a session**: `session.storage.context('com.juanbru.phasealign.session')`, record `work`, fields `refs`, `selected`, `undo` (last 50), `clipShift`, `slipped`. Saved with the session, not undoable. Nothing is written before it has been read (`workReady`).
 - Keep these names and field formats across versions; if a format has to change, read the old one too.
