@@ -31,6 +31,9 @@ Every change can be undone with Phase Align's **Undo** button.
 
 ### What's new
 
+**1.2.4**
+- Version number fix so UA Universe picks up the latest release. No change in how it works.
+
 **1.2.1**
 - Built with the LUNA Builder SDK 3.1.3, for LUNA 3.1.3. No change in how it works.
 
