@@ -2,7 +2,7 @@
     "package_name": "Phase Align",
     "id": "com.juanbru.phasealign",
     "title": "Phase Align",
-    "version": "1.2.5",
+    "version": "1.3.0",
     "manufacturer": "Juan Bru",
     "description": "Lines up recorded tracks (drum mics, amp and DI) to a reference, to the sample, and fixes flipped polarity, automatically or by hand with overlaid waveforms.",
     "categories": [

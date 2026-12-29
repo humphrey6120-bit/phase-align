@@ -34,6 +34,9 @@ const groups = new Map();  // key -> { key, name, refId, userRef, analysis: { sr
 let focusId = null;
 let busy = false;
 const undoStack = [];      // [[{ id, offMs, invert }]]
+// Última corrección aplicada con «Aplicar»: los pasos de deshacer de LUNA de antes y de después, para el
+// botón Antes/Después (deshacer y rehacer de LUNA, solo mientras sea lo último que se ha hecho en la sesión).
+let lastApply = null;      // { beforeUid, afterUid, before, after, slBefore, slAfter, at: 'before' | 'after' }
 let statusFn = () => t('msgConnecting');
 let mode = store.get('mode', 'warn');
 let rangeMs = Number(store.get('range', 0)); // 0 = automático (±30 ms)
@@ -59,8 +62,15 @@ const slipped = new Map();   // id de clip -> { ms adelantados dentro del clip, 
 const shiftOf = (e) => (clipShift.get(e.id) ?? 0) - (shiftBase.get(e.id) ?? 0);
 /** Posición efectiva de la pista respecto a lo analizado: retardo + clips movidos después del análisis. */
 const effOf = (e) => (e ? e.offMs + shiftOf(e) : 0);
-/** Un paso de deshacer en LUNA; con «Mover clips» no se agrupa (cada clip.move espera a ver el clip movido). */
-const tx = (fn) => (method === 'clips' ? fn() : session.transaction(t('undoName'), fn));
+/**
+ * Un paso de deshacer en LUNA (⌘Z lo deshace todo), también con «Mover clips»: esos van con comandos
+ * directos que no esperan (moveClips). La selección del usuario se repone al acabar.
+ */
+async function tx(fn) {
+  const saved = session.context?.snapshot?.();
+  try { return await session.transaction(t('undoName'), fn); }
+  finally { if (saved) await session.context.restore(saved).catch(() => {}); if (method === 'clips') await session.playlists.load().catch(() => {}); }
+}
 
 // ---------- Pistas y grupos ----------
 const ctl = (tk, type) => tk.controls.items.find((c) => c.controlType?.value === type);
@@ -117,7 +127,8 @@ async function loadTracks() {
     const members = entries.filter((e) => e.group === g.key);
     if (!members.some((m) => m.id === g.userRef)) g.userRef = null;
     if (!members.some((m) => m.id === g.refId)) g.refId = null;
-    g.refId = g.userRef ?? g.refId ?? L.provisionalRef(members);
+    g.suggest = L.suggest(members); // con batería: caja arriba; sin batería: la DI de los micros de ampli
+    g.refId = g.userRef ?? g.refId ?? g.suggest?.refId ?? L.provisionalRef(members);
   }
   buildRows();
 }
@@ -141,6 +152,47 @@ async function readSource(src) {
 }
 
 const channelsOf = (buf) => Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
+
+/**
+ * Lectura por trozos: de un WAV solo los bytes de las muestras que hacen falta (petición con Range), en
+ * vez del archivo entero. Si LUNA no sirve trozos (responde el archivo entero) o no es un WAV PCM/float,
+ * devuelve null y se lee entero como siempre.
+ */
+function readRange(url, from, to) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.responseType = 'arraybuffer';
+    xhr.setRequestHeader('Range', `bytes=${from}-${to}`);
+    xhr.onload = () => (xhr.response && xhr.status < 400 ? resolve({ partial: xhr.status === 206, bytes: xhr.response }) : reject(new Error(`HTTP ${xhr.status}`)));
+    xhr.onerror = () => reject(new Error('read failed'));
+    xhr.send();
+  });
+}
+const wavHeads = new Map(); // id de fuente -> { url, fmt } | false (no se puede leer por trozos)
+async function wavHead(src) {
+  if (wavHeads.has(src.id)) return wavHeads.get(src.id);
+  let head = false;
+  try {
+    const url = await luna.gui.serveMediaFile(ID, session.sourcePath(src));
+    const r = await readRange(url, 0, 65535);
+    if (r.partial) { const fmt = L.parseWavHeader(new DataView(r.bytes)); if (fmt) head = { url, fmt }; }
+  } catch { head = false; }
+  wavHeads.set(src.id, head);
+  return head;
+}
+/** Canales [Float32Array] de `len` muestras desde la muestra `start` del archivo (ceros fuera), o null. */
+async function readSlice(src, start, len) {
+  const h = await wavHead(src);
+  if (!h) return null;
+  const { fmt } = h, a = Math.max(0, start), b = Math.min(fmt.frames, start + len);
+  const chans = Array.from({ length: fmt.channels }, () => new Float32Array(len));
+  if (b <= a) return { sampleRate: fmt.sampleRate, chans };
+  const r = await readRange(h.url, fmt.dataOffset + a * fmt.blockAlign, fmt.dataOffset + b * fmt.blockAlign - 1);
+  if (!r.partial) { wavHeads.set(src.id, false); return null; }
+  L.decodePcm(new DataView(r.bytes), fmt, chans, a - start, b - a);
+  return { sampleRate: fmt.sampleRate, chans };
+}
 
 /**
  * Clips de audio de la pista con el audio que LUNA REPRODUCE: el archivo original o, si LUNA lo ha
@@ -216,6 +268,14 @@ async function analyzeGroup(g) {
     const fileStart = Math.round((c.au.startNs / 1e9 + (t0 - c.startSec) * c.ratio) * sr);
     return L.monoSlice(channelsOf(buf), fileStart - margin, len + 2 * margin);
   };
+  /** Como sliceOf, pero leyendo del archivo solo ese trozo; si no se puede, el archivo entero (read). */
+  const sliceRead = async (c, t0, len) => {
+    const fileStart = Math.round((c.au.startNs / 1e9 + (t0 - c.startSec) * c.ratio) * sr);
+    const part = await readSlice(c.src, fileStart - margin, len + 2 * margin).catch(() => null);
+    if (part) return part.sampleRate === sr ? L.monoSlice(part.chans, 0, len + 2 * margin) : null;
+    const buf = await read(c.src);
+    return buf.sampleRate === sr ? sliceOf(buf, c, t0, len) : null;
+  };
   for (const e of members) {
     if (e === ref) continue;
     tick(e.name);
@@ -224,10 +284,9 @@ async function analyzeGroup(g) {
     else if (best.stretched) e.result = { kind: 'stretched' };
     else {
       try {
-        const buf = await read(best.src);
-        if (buf.sampleRate !== sr) e.result = { kind: 'noAudio' };
+        const x = await sliceRead(best, T0, n);
+        if (!x) e.result = { kind: 'noAudio' };
         else {
-          const x = sliceOf(buf, best, T0, n);
           const r = L.bestAlignment(refSlice, x, margin, sr);
           e.result = Number.isFinite(r.corr) ? { kind: 'ok', ...r, x } : { kind: 'noSignal' };
           if (e.result.kind === 'ok' && !r.edge) {
@@ -235,9 +294,9 @@ async function analyzeGroup(g) {
             for (const k of checks) {
               const c = clipAt(e, k.T0, k.n / sr, 0.95);
               if (!c || c.stretched) continue;
-              const kb = await read(c.src);
-              if (kb.sampleRate !== sr) continue;
-              const m = L.bestAlignment(k.refSlice, sliceOf(kb, c, k.T0, k.n), margin, sr);
+              const kx = await sliceRead(c, k.T0, k.n);
+              if (!kx) continue;
+              const m = L.bestAlignment(k.refSlice, kx, margin, sr);
               if (!m.edge) measures.push({ lag: m.lag, corr: m.corr });
               await sleep(0);
             }
@@ -264,6 +323,8 @@ async function analyze() {
     if (!(await luna.gui.available().catch(() => false))) throw Object.assign(new Error(t('msgOldLuna')), { quiet: true });
     await session.playlists.load();
     const sources = await session.loadSources();
+    sourcesCache = sources;
+    wavHeads.clear();
     await session.musical.ready();
     const tl = session.musical.timeline;
     await loadTracks();
@@ -276,15 +337,15 @@ async function analyze() {
     for (const g of groups.values()) {
       const members = entries.filter((e) => e.group === g.key && e.clips.length);
       if (members.length < 2) { for (const e of entries.filter((x) => x.group === g.key)) e.result = { kind: e.clips.length ? 'alone' : 'noAudio' }; continue; }
-      if (!members.some((m) => m.id === g.refId)) g.refId = L.provisionalRef(members);
+      if (!members.some((m) => m.id === g.refId)) { g.suggest = L.suggest(members); g.refId = g.suggest?.refId ?? L.provisionalRef(members); }
       await analyzeGroup(g);
       // Si la referencia la eligió Phase Align y otro micro recibe antes el sonido, ese es mejor: repetir.
-      if (!g.userRef && g.analysis) {
+      if (!g.userRef && !g.suggest && g.analysis) { // la referencia propuesta (caja arriba, DI) se respeta
         const earlier = L.earlierRef(entries.filter((e) => e.group === g.key && e.result?.kind === 'ok' && e.id !== g.refId)
           .map((e) => ({ id: e.id, lagMs: L.samplesToMs(e.result.lagFrac, g.analysis.sr), corr: e.result.corr })));
         if (earlier) { g.refId = earlier; progress.n += members.length; await analyzeGroup(g); }
       }
-      for (const e of entries) if (e.group === g.key && e.selected === undefined && e.result?.kind === 'ok' && !isRef(e)) { updateNow(e); e.selected = L.preselect({ state: stateOf(e), reliability: e.result.reliability, name: e.name }); }
+      for (const e of entries) if (e.group === g.key && e.selected === undefined && e.result?.kind === 'ok' && !isRef(e)) { updateNow(e); e.selected = L.preselect({ state: stateOf(e), reliability: e.result.reliability, name: e.name, suggested: g.suggest && g.refId === g.suggest.refId ? g.suggest.picks.has(e.id) : undefined }); }
     }
     for (const e of entries) updateNow(e);
     if (!byId(focusId) || isRef(byId(focusId))) focusId = entries.find((e) => !isRef(e) && e.result?.kind === 'ok' && Math.abs(effBest(e)) >= L.UNRELATED)?.id ?? null;
@@ -352,7 +413,7 @@ function buildRows() {
     const sel = head.querySelector('select');
     sel.onchange = () => {
       g.userRef = sel.value || null;
-      g.refId = g.userRef ?? L.provisionalRef(entries.filter((e) => e.group === g.key));
+      { const ms = entries.filter((e) => e.group === g.key); g.suggest = L.suggest(ms); g.refId = g.userRef ?? g.suggest?.refId ?? L.provisionalRef(ms); }
       store.set(`ref.${session.uid}.${g.key}`, g.userRef ?? '');
       if (g.userRef) savedRefs[g.key] = g.userRef; else delete savedRefs[g.key];
       saveWork();
@@ -807,6 +868,9 @@ function paintButtons() {
   $('apply').textContent = t('apply', { n: sel });
   $('apply').disabled = busy || mode === 'warn' || !sel;
   $('undo').disabled = busy || !undoStack.length;
+  const abOk = !!lastApply && (undoNow() === lastApply.afterUid || undoNow() === lastApply.beforeUid);
+  $('ab').hidden = !abOk;
+  for (const b of $('ab').querySelectorAll('button')) { b.classList.toggle('on', abOk && b.dataset.ab === lastApply.at); b.disabled = busy; b.title = t('abTip'); }
   saveWork();
   $('analyze').disabled = busy || !session || !entries.length;
   $('lowBtn').disabled = busy || !session;
@@ -1085,12 +1149,14 @@ async function restoreTrack(e, s) {
 }
 
 /**
- * Mueve todos los clips de la pista `ms` (positivo = más tarde), redondeado a muestras.
- * Se mueven de forma que ninguno pise al siguiente: hacia atrás empezando por el último.
- * Un clip que quedaría antes del inicio de la sesión no se mueve: se le recorta el final y se adelanta
- * el audio dentro de él (L.slipEarlier). Al retrasarlo después (p. ej. con Deshacer) se devuelve primero
- * lo deslizado y se le restituye el final (L.slipBack); solo lo que sobre mueve el clip.
+ * Desplaza `ms` (positivo = más tarde, redondeado a muestras) el audio de TODOS los clips de la pista en
+ * su lista de reproducción activa, clip a clip (L.clipPlan): si el archivo tiene audio de sobra en ese
+ * lado, se desliza el audio DENTRO del clip y sus bordes (cortes, fundidos) no se mueven; si no, se mueve
+ * el clip; el que no cabe antes del inicio de la sesión se recorta por el final y se desliza. Todo con
+ * comandos directos de LUNA, sin esperar a cada uno, para que quepa en UNA transacción (un paso de
+ * deshacer, ⌘Z): las órdenes del SDK que esperan a ver el cambio no responden dentro de una (27-12-2026).
  */
+let sourcesCache = null;
 async function moveClips(e, ms) {
   const sr = srOf(e);
   ms = (Math.round(L.msToSamples(ms, sr)) / sr) * 1000;
@@ -1100,56 +1166,45 @@ async function moveClips(e, ms) {
   await lane.clips.load();
   await session.musical.ready();
   const tl = session.musical.timeline;
+  sourcesCache ??= await session.loadSources();
   let clips = lane.clips.items.filter((c) => Number.isFinite(c.start.value) && Number.isFinite(c.stop.value)).sort((a, b) => a.start.value - b.start.value);
   // Un clip que está entero encima de otro se mueve con él (LUNA mueve todo el tramo).
   clips = clips.filter((c) => !clips.some((o) => o !== c && o.start.value <= c.start.value && o.stop.value >= c.stop.value && (o.start.value < c.start.value || o.stop.value > c.stop.value)));
   if (!clips.length) throw Object.assign(new Error(t('msgNoClips')), { quiet: true });
-  // Cuánto de `ms` hace cada clip deslizando su audio (sin moverse) y cuánto moviéndose.
-  const plan = clips.map((c) => {
-    const s0 = tl.seconds(c.start.value);
-    const prev = slipped.get(c.id);
-    if (ms < 0) {
-      const slip = s0 + ms / 1000 < -1e-9 ? -ms : 0; // no cabe antes del inicio: todo dentro del clip
-      return { c, slipEarlier: slip, slipBack: 0, move: slip ? 0 : ms };
-    }
-    const back = prev ? Math.min(ms, prev.ms) : 0;
-    return { c, slipEarlier: 0, slipBack: back, move: ms - back };
-  });
+  const lenOf = (c) => { const src = sourcesCache?.items?.find?.((x) => x.id === c.sourceUid?.value) ?? null; return Number(src?.length?.value ?? Infinity); };
+  const info = clips.map((c) => ({ id: c.id, startSec: tl.seconds(c.start.value), stopSec: tl.seconds(c.stop.value), srcStartNs: c.sourceStart?.value ?? 0, srcStopNs: c.sourceStop?.value ?? Infinity, srcLenNs: lenOf(c), slipped: slipped.get(c.id) }));
+  for (const c of info) if (!(c.startSec + ms / 1000 >= -1e-9) && !(c.srcLenNs - c.srcStopNs >= Math.abs(ms) * 1e6) && c.stopSec - c.startSec <= Math.abs(ms) / 1000 + 0.001) throw Object.assign(new Error(t('msgClipShort')), { quiet: true });
+  const plan = L.clipPlan(info, ms);
+  const byClip = new Map(clips.map((c) => [c.id, c]));
+  const cmd = (name, body) => luna.raw.post(`/sessions/${session.uid}/contexts/main/commands/${name}`, { session_uid: session.uid, ...body });
+  const rateOf = async (c) => { try { const r = await luna.raw.post(`/sessions/${session.uid}/get_clip_info`, { session_uid: session.uid, clip_uid: c.id }); return r?.sample_rate || sr; } catch { return sr; } };
+  const slip = async (c, msx) => { // positivo = el audio suena más tarde dentro del clip
+    const samples = Math.round((Math.abs(msx) / 1000) * (await rateOf(c)));
+    if (!samples) return;
+    await session.context.select({ focus: 'timeline', startTick: c.start.value, stopTick: c.stop.value, trackUids: [e.track.id] });
+    await cmd('nudge', { nudge_settings: JSON.stringify({ mode: 'samples', samples, operation: msx > 0 ? 'content_right' : 'content_left' }) });
+  };
+  const trim = (c, start, stop) => cmd('trim_clip', { clip_uid: c.id, start, stop });
   for (const p of plan) {
-    if (p.slipEarlier && tl.seconds(p.c.stop.value) - tl.seconds(p.c.start.value) <= p.slipEarlier / 1000 + 0.001) {
-      throw Object.assign(new Error(t('msgClipShort')), { quiet: true });
+    const c = byClip.get(p.id), i = info.find((x) => x.id === p.id);
+    if (p.op === 'slip') await slip(c, p.ms);
+    else if (p.op === 'move') await cmd('move_clips', { context_type: 'main', playlist_uid: [lane.id], start: c.start.value, stop: c.stop.value, location: Math.max(0, Math.round(tl.tickAtSeconds(p.toSec))) });
+    else if (p.op === 'trimSlip') {
+      const back = -p.ms;
+      await trim(c, c.start.value, Math.round(tl.tickAtSeconds(i.stopSec - back / 1000)));
+      await slip(c, -back);
+      const prev = slipped.get(c.id);
+      slipped.set(c.id, { ms: (prev?.ms ?? 0) + back, stopTick: prev?.stopTick ?? c.stop.value });
+    } else if (p.op === 'slipBack') {
+      const prev = slipped.get(c.id);
+      await slip(c, p.ms);
+      const to = Math.min(Math.round(tl.tickAtSeconds(i.stopSec + p.ms / 1000)), prev.stopTick ?? Infinity);
+      if (to > c.stop.value) await trim(c, c.start.value, to);
+      const left = prev.ms - p.ms;
+      if (left > 1e-6) slipped.set(c.id, { ...prev, ms: left }); else slipped.delete(c.id);
     }
   }
-  const first = clips[0];
-  const s0 = tl.seconds(first.start.value);
-  const src0 = first.sourceStart?.value ?? 0;
-  try {
-    // Primero lo que no mueve clips (no cambia posiciones), después los movimientos.
-    for (const p of plan) {
-      if (p.slipEarlier) {
-        const stop = await L.slipEarlier(p.c, p.slipEarlier, tl);
-        const prev = slipped.get(p.c.id);
-        slipped.set(p.c.id, { ms: (prev?.ms ?? 0) + p.slipEarlier, stop: prev?.stop ?? stop });
-      } else if (p.slipBack) {
-        const prev = slipped.get(p.c.id);
-        await L.slipBack(p.c, p.slipBack, tl, prev.stop);
-        const left = prev.ms - p.slipBack;
-        if (left > 1e-6) slipped.set(p.c.id, { ...prev, ms: left }); else slipped.delete(p.c.id);
-      }
-    }
-    const moving = plan.filter((p) => Math.abs(p.move) > 1e-9);
-    for (const p of ms > 0 ? [...moving].reverse() : moving) {
-      await p.c.move(Math.round(tl.tickAtSeconds(tl.seconds(p.c.start.value) + p.move / 1000)));
-    }
-  } finally {
-    // Se apunta lo que LUNA ha hecho de verdad, aunque algo falle a medias: lo que se ha movido el clip
-    // y lo que se ha adelantado el audio dentro de él (source_start sube al adelantarlo).
-    await lane.clips.load();
-    const now = lane.clips.items.find((c) => c.id === first.id) ?? first;
-    const moved = (tl.seconds(now.start.value) - s0) * 1000;
-    const inside = ((now.sourceStart?.value ?? src0) - src0) / 1e6;
-    clipShift.set(e.id, (clipShift.get(e.id) ?? 0) + moved - inside);
-  }
+  clipShift.set(e.id, (clipShift.get(e.id) ?? 0) + ms);
 }
 
 /** Confirma con la lista de cambios (por grupo). Resuelve true si el usuario acepta. */
@@ -1183,6 +1238,28 @@ function confirmPlan(plans) {
 }
 
 const snapshot = (ids) => ids.map((id) => { const e = byId(id); return { id, offMs: e.offMs, shift: clipShift.get(id) ?? 0, invert: e.invert }; });
+/** Pone las cuentas de Phase Align como en `snap` (tras un deshacer o rehacer de LUNA, que ya repone la sesión). */
+function applySnap(snap, sl) {
+  for (const x of snap) { const e = byId(x.id); if (!e) continue; e.offMs = x.offMs; e.invert = x.invert; clipShift.set(x.id, x.shift); }
+  slipped.clear(); for (const [k, v] of sl) slipped.set(k, { ...v });
+  for (const e of entries) { updateNow(e); }
+}
+const undoNow = () => session?.undoUid?.value ?? null;
+async function settledUid(prev) { for (let i = 0; i < 30 && undoNow() === prev; i++) await sleep(50); return undoNow(); }
+/** Antes / Después: deshace o rehace la última corrección con el historial de LUNA. */
+async function abTo(which) {
+  if (busy || !lastApply || lastApply.at === which) return;
+  const from = lastApply.at === 'after' ? lastApply.afterUid : lastApply.beforeUid;
+  if (undoNow() !== from) { lastApply = null; setStatus(() => t('msgAbGone')); paintAll(); return; }
+  busy = true; paintButtons();
+  try {
+    await session.undoTo(which === 'before' ? lastApply.beforeUid : lastApply.afterUid);
+    applySnap(which === 'before' ? lastApply.before : lastApply.after, which === 'before' ? lastApply.slBefore : lastApply.slAfter);
+    lastApply.at = which;
+    setStatus(() => t(which === 'before' ? 'msgAbBefore' : 'msgAbAfter'));
+  } catch (err) { lastApply = null; setStatus(() => t('msgError', { msg: err.code ?? err.message })); }
+  finally { busy = false; paintAll(); }
+}
 
 async function apply() {
   if (busy) return;
@@ -1192,7 +1269,10 @@ async function apply() {
   if (!(await confirmPlan(plans))) return;
   busy = true;
   paintButtons();
-  undoStack.push(snapshot(plans.flatMap((x) => x.plan.map((p) => p.id))));
+  const ids = plans.flatMap((x) => x.plan.map((p) => p.id));
+  const before = snapshot(ids), slBefore = new Map([...slipped].map(([k, v]) => [k, { ...v }])), beforeUid = undoNow();
+  undoStack.push(before);
+  lastApply = null;
   try {
     if (mode === 'auto') {
       await tx(async () => { for (const { plan } of plans) for (const p of plan) await setTrack(byId(p.id), p.offMs, p.invert); });
@@ -1200,6 +1280,8 @@ async function apply() {
     } else {
       await gradual(plans);
     }
+    const afterUid = await settledUid(beforeUid);
+    if (afterUid && afterUid !== beforeUid) lastApply = { beforeUid, afterUid, before, after: snapshot(ids), slBefore, slAfter: new Map([...slipped].map(([k, v]) => [k, { ...v }])), at: 'after' };
   } catch (err) {
     setStatus(() => t('msgError', { msg: err.code ?? err.message }));
   } finally {
@@ -1243,6 +1325,18 @@ async function undo() {
   const snap = undoStack.pop();
   busy = true;
   paintButtons();
+  // Si lo último que hay en la sesión es la corrección de «Aplicar», se deshace con LUNA: exacto (clips,
+  // cortes y fundidos como estaban) y en un solo paso.
+  if (lastApply && snap === lastApply.before && (undoNow() === lastApply.afterUid || undoNow() === lastApply.beforeUid)) {
+    try {
+      if (undoNow() === lastApply.afterUid) await session.undoTo(lastApply.beforeUid);
+      applySnap(lastApply.before, lastApply.slBefore);
+      setStatus(() => t('msgUndone'));
+    } catch (err) { setStatus(() => t('msgError', { msg: err.code ?? err.message })); }
+    finally { lastApply = null; busy = false; paintAll(); }
+    return;
+  }
+  lastApply = null;
   try {
     await tx(async () => { for (const s of snap) { const e = byId(s.id); if (e) await restoreTrack(e, s); } });
     setStatus(() => t('msgUndone'));
@@ -1369,6 +1463,8 @@ async function bindSession() {
   session = luna.sessions.current();
   if (!session) { setStatus(() => t('msgNoSession')); buildRows(); paintAll(); return; }
   await session.ready();
+  lastApply = null; sourcesCache = null;
+  try { session.undoUid.onChange(() => { if (!busy) paintButtons(); }); } catch {} // ⌘Z en LUNA: Antes/Después solo si sigue siendo lo último
   await loadWork();
   await loadTracks();
   setStatus(() => t('msgPressAnalyse'));
@@ -1385,6 +1481,7 @@ async function connect() {
   $('analyze').onclick = analyze;
   $('apply').onclick = apply;
   $('undo').onclick = undo;
+  for (const b of $('ab').querySelectorAll('button')) b.onclick = () => abTo(b.dataset.ab);
   for (const b of $('modes').querySelectorAll('button')) b.onclick = () => { mode = b.dataset.mode; store.set('mode', mode); paintAll(); };
   for (const b of $('views').querySelectorAll('button')) b.onclick = async () => {
     if (busy || view === b.dataset.view) return;

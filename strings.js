@@ -27,6 +27,7 @@ I18N.add({
     msgNeedTwo: 'Hacen falta al menos dos pistas con audio grabado.', msgRefNoAudio: 'La pista de referencia no tiene audio.',
     msgReading: 'Leyendo {track}… ({i}/{n})', msgDone: 'Análisis listo: {n} pistas en {s} s · tramo {from}–{to} s de la línea de tiempo',
     msgApplied: 'Aplicado a {n} pistas. Deshacer o Cmd+Z para volver.', msgUndone: 'Restaurados el retardo y la polaridad anteriores.', msgNothing: 'Nada que corregir en las pistas seleccionadas.',
+    abBefore: "ANTES", abAfter: "DESPUÉS", abTip: "Escucha la sesión antes y después de la corrección (deshacer y rehacer de LUNA)", msgAbBefore: "Antes: la sesión está como antes de corregir. Pulsa DESPUÉS para volver a la corrección.", msgAbAfter: "Después: la corrección está puesta.", msgAbGone: "Has hecho otros cambios en LUNA después: Antes/Después ya no está disponible.",
     msgWarnMode: 'Modo Aviso: no se cambia nada. Elige Gradual o Automático para corregir.', msgGradualStep: 'Gradual: paso {i} de {n}…', msgGradualDone: 'Gradual terminado: {n} pistas ajustadas.',
     msgPolarity: '{track}: polaridad {pol}.', msgError: 'Error: {msg}', msgOldLuna: 'Este LUNA no puede servir archivos de audio al add-on.',
     undoName: 'Phase Align', roleRef: 'Referencia',
@@ -58,6 +59,7 @@ I18N.add({
     msgNeedTwo: 'At least two tracks with recorded audio are needed.', msgRefNoAudio: 'The reference track has no audio.',
     msgReading: 'Reading {track}… ({i}/{n})', msgDone: 'Analysis ready: {n} tracks in {s} s · section {from}–{to} s of the timeline',
     msgApplied: 'Applied to {n} tracks. Undo or Cmd+Z to go back.', msgUndone: 'Previous delay and polarity restored.', msgNothing: 'Nothing to correct on the selected tracks.',
+    abBefore: "BEFORE", abAfter: "AFTER", abTip: "Hear the session before and after the correction (LUNA's undo and redo)", msgAbBefore: "Before: the session is as it was before the correction. Press AFTER to bring it back.", msgAbAfter: "After: the correction is in place.", msgAbGone: "You made other changes in LUNA since: Before/After is no longer available.",
     msgWarnMode: 'Warn mode: nothing changes. Choose Gradual or Automatic to correct.', msgGradualStep: 'Gradual: step {i} of {n}…', msgGradualDone: 'Gradual finished: {n} tracks adjusted.',
     msgPolarity: '{track}: polarity {pol}.', msgError: 'Error: {msg}', msgOldLuna: 'This LUNA can’t serve audio files to the add-on.',
     undoName: 'Phase Align', roleRef: 'Reference',
@@ -144,6 +146,12 @@ I18N.add({
     "msgDone": "Anàlisi llesta: {n} pistes en {s} s · tram {from}–{to} s de la línia de temps",
     "msgApplied": "Aplicat a {n} pistes. Desfer o Cmd+Z per tornar.",
     "msgUndone": "Restaurats el retard i la polaritat anteriors.",
+    "abBefore": "ABANS",
+    "abAfter": "DESPRÉS",
+    "abTip": "Escolta la sessió abans i després de la correcció (desfer i refer de LUNA)",
+    "msgAbBefore": "Abans: la sessió és com abans de corregir. Prem DESPRÉS per tornar a la correcció.",
+    "msgAbAfter": "Després: la correcció està aplicada.",
+    "msgAbGone": "Has fet altres canvis a LUNA després: Abans/Després ja no està disponible.",
     "msgNothing": "Res a corregir a les pistes seleccionades.",
     "msgWarnMode": "Mode Avís: no es canvia res. Tria Gradual o Automàtic per corregir.",
     "msgGradualStep": "Gradual: pas {i} de {n}…",
@@ -243,6 +251,12 @@ I18N.add({
     "msgDone": "Analyse prête : {n} pistes en {s} s · section {from}–{to} s de la timeline",
     "msgApplied": "Appliqué à {n} pistes. Annuler ou Cmd+Z pour revenir.",
     "msgUndone": "Retard et polarité précédents rétablis.",
+    "abBefore": "AVANT",
+    "abAfter": "APRÈS",
+    "abTip": "Écoutez la session avant et après la correction (annuler et rétablir de LUNA)",
+    "msgAbBefore": "Avant : la session est comme avant la correction. Appuyez sur APRÈS pour la rétablir.",
+    "msgAbAfter": "Après : la correction est appliquée.",
+    "msgAbGone": "Vous avez fait d’autres changements dans LUNA depuis : Avant/Après n’est plus disponible.",
     "msgNothing": "Rien à corriger sur les pistes sélectionnées.",
     "msgWarnMode": "Mode Alerte : rien ne change. Choisissez Progressif ou Automatique pour corriger.",
     "msgGradualStep": "Progressif : pas {i} sur {n}…",
@@ -342,6 +356,12 @@ I18N.add({
     "msgDone": "Analyse fertig: {n} Spuren in {s} s · Abschnitt {from}–{to} s der Timeline",
     "msgApplied": "Auf {n} Spuren angewendet. Rückgängig oder Cmd+Z zum Zurücknehmen.",
     "msgUndone": "Vorherige Verzögerung und Polarität wiederhergestellt.",
+    "abBefore": "VORHER",
+    "abAfter": "NACHHER",
+    "abTip": "Session vor und nach der Korrektur anhören (Rückgängig und Wiederholen von LUNA)",
+    "msgAbBefore": "Vorher: Die Session ist wie vor der Korrektur. NACHHER stellt sie wieder her.",
+    "msgAbAfter": "Nachher: Die Korrektur ist angewendet.",
+    "msgAbGone": "Sie haben seitdem andere Änderungen in LUNA gemacht: Vorher/Nachher ist nicht mehr verfügbar.",
     "msgNothing": "Bei den ausgewählten Spuren gibt es nichts zu korrigieren.",
     "msgWarnMode": "Hinweis-Modus: nichts wird geändert. Wähle Schrittweise oder Automatisch zum Korrigieren.",
     "msgGradualStep": "Schrittweise: Schritt {i} von {n}…",
@@ -441,6 +461,12 @@ I18N.add({
     "msgDone": "Analisi pronta: {n} tracce in {s} s · tratto {from}–{to} s della timeline",
     "msgApplied": "Applicato a {n} tracce. Annulla o Cmd+Z per tornare indietro.",
     "msgUndone": "Ripristinati ritardo e polarità precedenti.",
+    "abBefore": "PRIMA",
+    "abAfter": "DOPO",
+    "abTip": "Ascolta la sessione prima e dopo la correzione (annulla e ripeti di LUNA)",
+    "msgAbBefore": "Prima: la sessione è com’era prima della correzione. Premi DOPO per riaverla.",
+    "msgAbAfter": "Dopo: la correzione è applicata.",
+    "msgAbGone": "Hai fatto altre modifiche in LUNA nel frattempo: Prima/Dopo non è più disponibile.",
     "msgNothing": "Niente da correggere nelle tracce selezionate.",
     "msgWarnMode": "Modalità Avviso: non cambia nulla. Scegli Graduale o Automatico per correggere.",
     "msgGradualStep": "Graduale: passo {i} di {n}…",
@@ -540,6 +566,12 @@ I18N.add({
     "msgDone": "Análise pronta: {n} faixas em {s} s · trecho {from}–{to} s da linha de tempo",
     "msgApplied": "Aplicado a {n} faixas. Desfazer ou Cmd+Z para voltar.",
     "msgUndone": "Repostos o atraso e a polaridade anteriores.",
+    "abBefore": "ANTES",
+    "abAfter": "DEPOIS",
+    "abTip": "Ouça a sessão antes e depois da correção (desfazer e refazer do LUNA)",
+    "msgAbBefore": "Antes: a sessão está como antes da correção. Prima DEPOIS para a repor.",
+    "msgAbAfter": "Depois: a correção está aplicada.",
+    "msgAbGone": "Fez outras alterações no LUNA entretanto: Antes/Depois já não está disponível.",
     "msgNothing": "Nada a corrigir nas faixas selecionadas.",
     "msgWarnMode": "Modo Aviso: nada muda. Escolha Gradual ou Automático para corrigir.",
     "msgGradualStep": "Gradual: passo {i} de {n}…",
@@ -1308,7 +1340,7 @@ I18N.add({
     "tour8T": "8 · Ajusta a mano (opcional)",
     "tour8B": "POSICIÓN mueve la pista antes o después de la referencia; los botones finos, 0,1 ms o una muestra. Busca que CORR. AHORA llegue al «máx. posible». «Al óptimo» la lleva al punto calculado y «Sin desplazar» la deja en 0.",
     "tour9T": "9 · Aplica o deshaz",
-    "tour9B": "«Aplicar a seleccionadas» corrige las pistas marcadas (antes te enseña la lista de cambios). «Deshacer» vuelve atrás el último cambio de Phase Align. Puedes volver a ver este tutorial con el botón ?."
+    "tour9B": "«Aplicar a seleccionadas» corrige las pistas marcadas (antes te enseña la lista de cambios). «Deshacer» vuelve atrás el último cambio de Phase Align. Después de aplicar, ANTES | DESPUÉS te deja escuchar la sesión sin y con la corrección. Puedes volver a ver este tutorial con el botón ?."
   },
   "en": {
     "helpTip": "Tutorial: how it works, step by step",
@@ -1334,7 +1366,7 @@ I18N.add({
     "tour8T": "8 · Adjust by hand (optional)",
     "tour8B": "POSITION moves the track earlier or later than the reference; the fine buttons, 0.1 ms or one sample. Aim for CORR. NOW to reach the “max. possible”. “To optimum” takes it to the calculated point and “No shift” sets it back to 0.",
     "tour9T": "9 · Apply or undo",
-    "tour9B": "“Apply to selected” corrects the ticked tracks (it shows the list of changes first). “Undo” reverts Phase Align’s last change. You can see this tutorial again with the ? button."
+    "tour9B": "“Apply to selected” corrects the ticked tracks (it shows the list of changes first). “Undo” reverts Phase Align’s last change. After applying, BEFORE | AFTER lets you hear the session without and with the correction. You can see this tutorial again with the ? button."
   },
   "ca": {
     "helpTip": "Tutorial: com funciona, pas a pas",
@@ -1360,7 +1392,7 @@ I18N.add({
     "tour8T": "8 · Ajusta a mà (opcional)",
     "tour8B": "POSICIÓ mou la pista abans o després de la referència; els botons fins, 0,1 ms o una mostra. Busca que CORR. ARA arribi al «màx. possible». «A l'òptim» la porta al punt calculat i «Sense desplaçar» la deixa a 0.",
     "tour9T": "9 · Aplica o desfés",
-    "tour9B": "«Aplicar a les seleccionades» corregeix les pistes marcades (abans t'ensenya la llista de canvis). «Desfer» tira enrere l'últim canvi de Phase Align. Pots tornar a veure aquest tutorial amb el botó ?."
+    "tour9B": "«Aplicar a les seleccionades» corregeix les pistes marcades (abans t'ensenya la llista de canvis). «Desfer» tira enrere l'últim canvi de Phase Align. Després d'aplicar, ABANS | DESPRÉS et deixa escoltar la sessió sense i amb la correcció. Pots tornar a veure aquest tutorial amb el botó ?."
   },
   "fr": {
     "helpTip": "Tutoriel : comment ça marche, pas à pas",
@@ -1386,7 +1418,7 @@ I18N.add({
     "tour8T": "8 · Réglage manuel (facultatif)",
     "tour8B": "POSITION déplace la piste avant ou après la référence ; les boutons fins, 0,1 ms ou un échantillon. Visez que CORR. ACTUELLE atteigne le « max. possible ». « À l’optimum » l’amène au point calculé et « Sans décalage » la remet à 0.",
     "tour9T": "9 · Appliquez ou annulez",
-    "tour9B": "« Appliquer à la sélection » corrige les pistes cochées (la liste des changements s’affiche d’abord). « Annuler » revient sur le dernier changement de Phase Align. Revoyez ce tutoriel avec le bouton ?."
+    "tour9B": "« Appliquer à la sélection » corrige les pistes cochées (la liste des changements s’affiche d’abord). « Annuler » revient sur le dernier changement de Phase Align. Après l’application, AVANT | APRÈS vous permet d’écouter la session sans et avec la correction. Revoyez ce tutoriel avec le bouton ?."
   },
   "de": {
     "helpTip": "Tutorial: So funktioniert es, Schritt für Schritt",
@@ -1412,7 +1444,7 @@ I18N.add({
     "tour8T": "8 · Von Hand einstellen (optional)",
     "tour8B": "POSITION verschiebt die Spur vor oder hinter die Referenz; die Feintasten um 0,1 ms oder ein Sample. Ziel: KORR. JETZT erreicht das „max. möglich“. „Zum Optimum“ setzt den berechneten Punkt, „Kein Versatz“ setzt auf 0 zurück.",
     "tour9T": "9 · Anwenden oder rückgängig",
-    "tour9B": "„Auf Auswahl anwenden“ korrigiert die angehakten Spuren (zeigt vorher die Liste der Änderungen). „Rückgängig“ nimmt die letzte Änderung von Phase Align zurück. Mit der Taste ? siehst du dieses Tutorial wieder."
+    "tour9B": "„Auf Auswahl anwenden“ korrigiert die angehakten Spuren (zeigt vorher die Liste der Änderungen). „Rückgängig“ nimmt die letzte Änderung von Phase Align zurück. Nach dem Anwenden können Sie mit VORHER | NACHHER die Session ohne und mit Korrektur hören. Mit der Taste ? siehst du dieses Tutorial wieder."
   },
   "it": {
     "helpTip": "Tutorial: come funziona, passo per passo",
@@ -1438,7 +1470,7 @@ I18N.add({
     "tour8T": "8 · Regola a mano (facoltativo)",
     "tour8B": "POSIZIONE sposta la traccia prima o dopo il riferimento; i pulsanti fini, 0,1 ms o un campione. Punta a far arrivare CORR. ORA al «max. possibile». «All’ottimo» la porta al punto calcolato e «Nessuno spostamento» la riporta a 0.",
     "tour9T": "9 · Applica o annulla",
-    "tour9B": "«Applica alle selezionate» corregge le tracce spuntate (prima mostra l’elenco delle modifiche). «Annulla» torna indietro sull’ultima modifica di Phase Align. Puoi rivedere questo tutorial con il pulsante ?."
+    "tour9B": "«Applica alle selezionate» corregge le tracce spuntate (prima mostra l’elenco delle modifiche). «Annulla» torna indietro sull’ultima modifica di Phase Align. Dopo aver applicato, PRIMA | DOPO ti fa ascoltare la sessione senza e con la correzione. Puoi rivedere questo tutorial con il pulsante ?."
   },
   "pt": {
     "helpTip": "Tutorial: como funciona, passo a passo",
@@ -1464,7 +1496,7 @@ I18N.add({
     "tour8T": "8 · Ajuste à mão (opcional)",
     "tour8B": "POSIÇÃO move a faixa antes ou depois da referência; os botões finos, 0,1 ms ou uma amostra. Procure que CORR. AGORA chegue ao «máx. possível». «Para o ótimo» leva-a ao ponto calculado e «Sem deslocar» deixa-a a 0.",
     "tour9T": "9 · Aplique ou desfaça",
-    "tour9B": "«Aplicar às selecionadas» corrige as faixas marcadas (antes mostra a lista de alterações). «Desfazer» anula a última alteração do Phase Align. Pode voltar a ver este tutorial com o botão ?."
+    "tour9B": "«Aplicar às selecionadas» corrige as faixas marcadas (antes mostra a lista de alterações). «Desfazer» anula a última alteração do Phase Align. Depois de aplicar, ANTES | DEPOIS deixa-o ouvir a sessão sem e com a correção. Pode voltar a ver este tutorial com o botão ?."
   }
 });
 
@@ -1713,42 +1745,42 @@ I18N.add({
     "tour2B": "TODAS pone todas las pistas en una lista; POR BUSES las agrupa por bus, cada grupo con su referencia. En Corrección eliges «Retardo de pista» (no mueve nada en la línea de tiempo) o «Mover clips» (mueve los clips de verdad; te pedirá confirmación). Si un clip empieza al inicio de la sesión y hay que adelantarlo, se adelanta el audio dentro del clip y se recorta su final.",
     "tour4B": "Pulsa ANALIZAR. Phase Align lee el audio grabado y mide el desfase y la polaridad de cada pista respecto a su referencia, y lo comprueba en otros tramos de la canción para saber si la medida es de fiar. Vuelve a analizar si cambias la referencia o editas los clips.",
     "tour6B": "Cada fila muestra la correlación, el desfase y el estado: EN FASE, PARCIAL, DESFASADA, INVERTIDA o SIN RELACIÓN. ≈ junto al desfase: compruébalo de oído; ?: medida dudosa. Las dudosas y los micros de ambiente no se marcan solos. El botón + / Ø invierte la polaridad. Marca las pistas que quieras corregir y pulsa una fila para verla a la derecha.",
-    "tour9B": "«Aplicar a seleccionadas» corrige las pistas marcadas (antes te enseña la lista de cambios). «Deshacer» vuelve atrás el último cambio de Phase Align. Tus ajustes, las pistas marcadas y el historial de Deshacer se guardan con la sesión: siguen ahí al cerrar la ventana o al actualizar Phase Align. Puedes volver a ver este tutorial con el botón ?."
+    "tour9B": "«Aplicar a seleccionadas» corrige las pistas marcadas (antes te enseña la lista de cambios). «Deshacer» vuelve atrás el último cambio de Phase Align. Tus ajustes, las pistas marcadas y el historial de Deshacer se guardan con la sesión: siguen ahí al cerrar la ventana o al actualizar Phase Align. Después de aplicar, ANTES | DESPUÉS te deja escuchar la sesión sin y con la corrección. Puedes volver a ver este tutorial con el botón ?."
   },
   "en": {
     "tour2B": "ALL puts every track in one list; BY BUS groups them by bus, each group with its own reference. In Correction choose “Track delay” (nothing moves on the timeline) or “Move clips” (really moves the clips; it asks you to confirm). If a clip at the session start has to go earlier, its audio moves earlier inside the clip and its end is trimmed.",
     "tour4B": "Press ANALYSE. Phase Align reads the recorded audio and measures each track’s offset and polarity against its reference, then checks it in other parts of the song to know whether the measurement can be trusted. Analyse again if you change the reference or edit clips.",
     "tour6B": "Each row shows the correlation, the offset and the state: IN PHASE, PARTIAL, OUT OF PHASE, INVERTED or UNRELATED. ≈ next to the offset: check it by ear; ?: doubtful measurement. Doubtful tracks and room mics aren’t ticked automatically. The + / Ø button flips polarity. Tick the tracks you want to correct and click a row to see it on the right.",
-    "tour9B": "“Apply to selected” corrects the ticked tracks (it shows the list of changes first). “Undo” reverts Phase Align’s last change. Your settings, ticked tracks and Undo history are kept with the session: they’re still there after closing the window or updating Phase Align. You can see this tutorial again with the ? button."
+    "tour9B": "“Apply to selected” corrects the ticked tracks (it shows the list of changes first). “Undo” reverts Phase Align’s last change. Your settings, ticked tracks and Undo history are kept with the session: they’re still there after closing the window or updating Phase Align. After applying, BEFORE | AFTER lets you hear the session without and with the correction. You can see this tutorial again with the ? button."
   },
   "ca": {
     "tour2B": "TOTES posa totes les pistes en una llista; PER BUSOS les agrupa per bus, cada grup amb la seva referència. A Correcció tries «Retard de pista» (no mou res a la línia de temps) o «Moure clips» (mou els clips de debò; et demanarà confirmació). Si cal avançar un clip que comença a l'inici de la sessió, s'avança l'àudio dins del clip i se'n retalla el final.",
     "tour4B": "Prem ANALITZAR. Phase Align llegeix l'àudio gravat i mesura el desfasament i la polaritat de cada pista respecte a la seva referència, i ho comprova en altres trams de la cançó per saber si la mesura és fiable. Torna a analitzar si canvies la referència o edites els clips.",
     "tour6B": "Cada fila mostra la correlació, el desfasament i l'estat: EN FASE, PARCIAL, DESFASADA, INVERTIDA o SENSE RELACIÓ. ≈ al costat del desfasament: comprova-ho d'oïda; ?: mesura dubtosa. Les dubtoses i els micros d'ambient no es marquen sols. El botó + / Ø inverteix la polaritat. Marca les pistes que vulguis corregir i prem una fila per veure-la a la dreta.",
-    "tour9B": "«Aplicar a les seleccionades» corregeix les pistes marcades (abans t'ensenya la llista de canvis). «Desfer» tira enrere l'últim canvi de Phase Align. Els teus ajustos, les pistes marcades i l'historial de Desfer es guarden amb la sessió: hi continuen en tancar la finestra o en actualitzar Phase Align. Pots tornar a veure aquest tutorial amb el botó ?."
+    "tour9B": "«Aplicar a les seleccionades» corregeix les pistes marcades (abans t'ensenya la llista de canvis). «Desfer» tira enrere l'últim canvi de Phase Align. Els teus ajustos, les pistes marcades i l'historial de Desfer es guarden amb la sessió: hi continuen en tancar la finestra o en actualitzar Phase Align. Després d'aplicar, ABANS | DESPRÉS et deixa escoltar la sessió sense i amb la correcció. Pots tornar a veure aquest tutorial amb el botó ?."
   },
   "fr": {
     "tour2B": "TOUTES met toutes les pistes dans une liste ; PAR BUS les regroupe par bus, chaque groupe avec sa référence. Dans Correction, choisissez « Retard de piste » (rien ne bouge sur la timeline) ou « Déplacer les clips » (déplace vraiment les clips ; confirmation demandée). Si un clip au début de la session doit être avancé, son audio est avancé à l’intérieur du clip et sa fin est raccourcie.",
     "tour4B": "Appuyez sur ANALYSER. Phase Align lit l’audio enregistré et mesure le décalage et la polarité de chaque piste par rapport à sa référence, puis le vérifie sur d’autres passages du morceau pour savoir si la mesure est fiable. Réanalysez si vous changez la référence ou modifiez les clips.",
     "tour6B": "Chaque ligne montre la corrélation, le décalage et l’état : EN PHASE, PARTIEL, DÉPHASÉE, INVERSÉE ou SANS RAPPORT. ≈ à côté du décalage : vérifiez à l’oreille ; ? : mesure douteuse. Les mesures douteuses et les micros d’ambiance ne sont pas cochés automatiquement. Le bouton + / Ø inverse la polarité. Cochez les pistes à corriger et cliquez sur une ligne pour la voir à droite.",
-    "tour9B": "« Appliquer à la sélection » corrige les pistes cochées (la liste des changements s’affiche d’abord). « Annuler » revient sur le dernier changement de Phase Align. Vos réglages, les pistes cochées et l’historique d’Annuler sont gardés avec la session : ils restent après avoir fermé la fenêtre ou mis à jour Phase Align. Revoyez ce tutoriel avec le bouton ?."
+    "tour9B": "« Appliquer à la sélection » corrige les pistes cochées (la liste des changements s’affiche d’abord). « Annuler » revient sur le dernier changement de Phase Align. Vos réglages, les pistes cochées et l’historique d’Annuler sont gardés avec la session : ils restent après avoir fermé la fenêtre ou mis à jour Phase Align. Après l’application, AVANT | APRÈS vous permet d’écouter la session sans et avec la correction. Revoyez ce tutoriel avec le bouton ?."
   },
   "de": {
     "tour2B": "ALLE zeigt alle Spuren in einer Liste; NACH BUS gruppiert sie nach Bus, jede Gruppe mit eigener Referenz. Unter Korrektur wählst du „Spurverzögerung“ (auf der Timeline bewegt sich nichts) oder „Clips verschieben“ (verschiebt die Clips wirklich; mit Rückfrage). Muss ein Clip am Sessionbeginn früher liegen, wird das Audio im Clip nach vorn geschoben und sein Ende gekürzt.",
     "tour4B": "Drücke ANALYSIEREN. Phase Align liest das aufgenommene Audio und misst Versatz und Polarität jeder Spur gegenüber ihrer Referenz und prüft das in anderen Abschnitten des Songs, um zu wissen, ob die Messung zuverlässig ist. Analysiere erneut, wenn du die Referenz änderst oder Clips bearbeitest.",
     "tour6B": "Jede Zeile zeigt Korrelation, Versatz und Zustand: IN PHASE, TEILWEISE, PHASENVERSCHOBEN, INVERTIERT oder KEIN BEZUG. ≈ neben dem Versatz: nach Gehör prüfen; ?: zweifelhafte Messung. Zweifelhafte Spuren und Raummikros werden nicht automatisch angehakt. Die Taste + / Ø dreht die Polarität. Hake die zu korrigierenden Spuren an und klicke eine Zeile, um sie rechts zu sehen.",
-    "tour9B": "„Auf Auswahl anwenden“ korrigiert die angehakten Spuren (zeigt vorher die Liste der Änderungen). „Rückgängig“ nimmt die letzte Änderung von Phase Align zurück. Deine Einstellungen, die angehakten Spuren und der Rückgängig-Verlauf bleiben mit der Session gespeichert, auch nach dem Schließen des Fensters oder einem Update von Phase Align. Mit der Taste ? siehst du dieses Tutorial wieder."
+    "tour9B": "„Auf Auswahl anwenden“ korrigiert die angehakten Spuren (zeigt vorher die Liste der Änderungen). „Rückgängig“ nimmt die letzte Änderung von Phase Align zurück. Deine Einstellungen, die angehakten Spuren und der Rückgängig-Verlauf bleiben mit der Session gespeichert, auch nach dem Schließen des Fensters oder einem Update von Phase Align. Nach dem Anwenden können Sie mit VORHER | NACHHER die Session ohne und mit Korrektur hören. Mit der Taste ? siehst du dieses Tutorial wieder."
   },
   "it": {
     "tour2B": "TUTTE mette tutte le tracce in un elenco; PER BUS le raggruppa per bus, ogni gruppo con il suo riferimento. In Correzione scegli «Ritardo traccia» (nulla si muove sulla timeline) o «Sposta clip» (sposta davvero le clip; chiede conferma). Se una clip all’inizio della sessione va anticipata, l’audio viene anticipato dentro la clip e la sua fine viene accorciata.",
     "tour4B": "Premi ANALIZZA. Phase Align legge l’audio registrato e misura sfasamento e polarità di ogni traccia rispetto al suo riferimento, poi lo verifica in altri punti del brano per sapere se la misura è affidabile. Rianalizza se cambi il riferimento o modifichi le clip.",
     "tour6B": "Ogni riga mostra correlazione, sfasamento e stato: IN FASE, PARZIALE, FUORI FASE, INVERTITA o NESSUNA RELAZIONE. ≈ accanto allo sfasamento: controllalo a orecchio; ?: misura dubbia. Le misure dubbie e i microfoni d’ambiente non vengono spuntati da soli. Il pulsante + / Ø inverte la polarità. Spunta le tracce da correggere e clicca una riga per vederla a destra.",
-    "tour9B": "«Applica alle selezionate» corregge le tracce spuntate (prima mostra l’elenco delle modifiche). «Annulla» torna indietro sull’ultima modifica di Phase Align. Le tue impostazioni, le tracce spuntate e la cronologia di Annulla restano salvate con la sessione, anche chiudendo la finestra o aggiornando Phase Align. Puoi rivedere questo tutorial con il pulsante ?."
+    "tour9B": "«Applica alle selezionate» corregge le tracce spuntate (prima mostra l’elenco delle modifiche). «Annulla» torna indietro sull’ultima modifica di Phase Align. Le tue impostazioni, le tracce spuntate e la cronologia di Annulla restano salvate con la sessione, anche chiudendo la finestra o aggiornando Phase Align. Dopo aver applicato, PRIMA | DOPO ti fa ascoltare la sessione senza e con la correzione. Puoi rivedere questo tutorial con il pulsante ?."
   },
   "pt": {
     "tour2B": "TODAS põe todas as faixas numa lista; POR BUS agrupa-as por bus, cada grupo com a sua referência. Em Correção escolha «Atraso de faixa» (nada se move na linha do tempo) ou «Mover clips» (move os clips de verdade; pede confirmação). Se for preciso adiantar um clip no início da sessão, o áudio é adiantado dentro do clip e o seu final é cortado.",
     "tour4B": "Prima ANALISAR. O Phase Align lê o áudio gravado e mede o desfasamento e a polaridade de cada faixa em relação à sua referência, e confirma-o noutros trechos da música para saber se a medição é fiável. Volte a analisar se mudar a referência ou editar os clips.",
     "tour6B": "Cada linha mostra a correlação, o desfasamento e o estado: EM FASE, PARCIAL, DESFASADA, INVERTIDA ou SEM RELAÇÃO. ≈ junto ao desfasamento: confirme de ouvido; ?: medição duvidosa. As duvidosas e os micros de ambiente não são marcados automaticamente. O botão + / Ø inverte a polaridade. Marque as faixas que quer corrigir e clique numa linha para a ver à direita.",
-    "tour9B": "«Aplicar às selecionadas» corrige as faixas marcadas (antes mostra a lista de alterações). «Desfazer» anula a última alteração do Phase Align. As suas definições, as faixas marcadas e o histórico de Desfazer ficam guardados com a sessão: continuam lá ao fechar a janela ou ao atualizar o Phase Align. Pode voltar a ver este tutorial com o botão ?."
+    "tour9B": "«Aplicar às selecionadas» corrige as faixas marcadas (antes mostra a lista de alterações). «Desfazer» anula a última alteração do Phase Align. As suas definições, as faixas marcadas e o histórico de Desfazer ficam guardados com a sessão: continuam lá ao fechar a janela ou ao atualizar o Phase Align. Depois de aplicar, ANTES | DEPOIS deixa-o ouvir a sessão sem e com a correção. Pode voltar a ver este tutorial com o botão ?."
   }
 });

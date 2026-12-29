@@ -1,6 +1,6 @@
 # Phase Align
 
-Free. Lines up recorded tracks to a reference, to the sample, and fixes flipped polarity: drum mics (kick in and out, snare top and bottom, overheads to the snare) or a bass or guitar amp to its DI. Press Analyse and Apply, or line a track up by hand with the POSITION knob while both waveforms overlap.
+Free. Lines up recorded tracks to a reference, to the sample, and fixes flipped polarity: drum mics (kick in and out, snare top and bottom, overheads to the snare) or a bass or guitar amp to its DI. It suggests the tracks and the reference; press Analyse and Apply (one undo step), or line a track up by hand with the POSITION knob while both waveforms overlap.
 
 ![Phase Align in LUNA: the tracks with their correlation and state, the overlaid waveforms of the selected track and its reference, and the manual POSITION knob](.github/screenshots/phase-align.png)
 
@@ -14,7 +14,7 @@ Free. Lines up recorded tracks to a reference, to the sample, and fixes flipped 
 - **Overlaid waveforms**: the reference (amber) and the track (green) around the strongest hit, moving as you turn the knob. When they're aligned, one sits on top of the other. A second tab shows the phase per frequency and per band.
 - **Two ways to correct**:
   - **Track delay** (default): nothing moves on the timeline. LUNA's track delay can't be negative, so to move a track earlier Phase Align delays the reference and the rest of the group instead.
-  - **Move clips** (optional, asks for confirmation): really moves the clips on the timeline, to the sample, earlier or later. You see it in LUNA. A clip at the very start of the session that has to go earlier stays where it is: its audio is moved earlier inside the clip and its end is trimmed, and Undo puts it back.
+  - **Move clips** (optional, asks for confirmation): corrects every clip of the track, to the sample, earlier or later. When the file has audio to spare, the audio slides inside the clip and the clip's edges stay put; otherwise the clip moves. A clip at the very start of the session that has to go earlier stays where it is: its audio is moved earlier inside the clip and its end is trimmed. Either way it is one undo step.
 - **Kick + bass in mono, low end only** (new in 1.2): pick two tracks (kick and bass, or two kick mics or layers) and Phase Align sums them in mono below 150 Hz. It shows, hit by hit, whether they add up or cancel, and how the low end changes if you invert or move the second track. If there is one stable fix, one click applies it. If every note clashes differently (a played bass against a kick usually does), it says so: moving the track won't fix that, and the next steps are deciding which part leads and, if needed, a gentle sidechain. The order is: polarity and timing first, then roles, then sidechain.
 - **Remembers your work**: your preferences are kept in LUNA's own preferences, and each session keeps its references, ticked tracks, Phase Align's Undo history and clip moves inside the session. Updating Phase Align, closing its window or opening the session on another computer doesn't lose them.
 - **Built-in tutorial** (the **?** button): ten steps in the order you use it, highlighting each part of the window.
@@ -27,9 +27,16 @@ Free. Lines up recorded tracks to a reference, to the sample, and fixes flipped 
 4. Pick the **reference**. On a drum kit, work in pairs: BD IN with BD OUT, snare top with snare bottom, overheads with the snare, rooms with the overheads.
 5. Tick the tracks you want to correct and press **Apply to selected**, or click a track and use the **POSITION** knob while you listen.
 
-Every change can be undone with Phase Align's **Undo** button.
+Every change can be undone with Phase Align's **Undo** button or with Cmd+Z in LUNA (one step). Right after applying, **BEFORE | AFTER** lets you compare.
 
 ### What's new
+
+**1.3.0**
+- **Suggests the tracks and the reference for you.** With drums in the session, it proposes the drum tracks against the snare top (or the snare, or a mono overhead); with no drums, the amp and cab mics against their DI. Room mics are still measured but not ticked.
+- **One undo step for everything.** A correction is a single «Phase Align» step in LUNA's undo history, also with **Move clips**: Cmd+Z puts the whole set back at once.
+- **Before / After.** Right after applying, BEFORE | AFTER lets you hear the session without and with the correction, using LUNA's own undo and redo, while it is still the last thing you did.
+- **Clip by clip, edits kept in place.** With **Move clips**, every clip of the track's active playlist is corrected: when the file has audio to spare, the audio slides inside the clip and its edges, cuts and fades stay where they were; otherwise the clip moves.
+- **Faster analysis on long sessions.** It reads from each file only the seconds it compares, instead of the whole file (when LUNA serves partial reads; otherwise it reads the file as before).
 
 **1.2.5**
 - Listed under Editing as well as Mixing & Mastering, and a shorter description. No change in how it works.

@@ -413,6 +413,49 @@ const AddOnLogic = {
     return 7;
   },
 
+  // ---------- Propuesta de pistas y referencia ----------
+  /** Roles de batería (las salas cuentan como batería, pero no se marcan para corregir). */
+  DRUM_ROLES: ['roleKick', 'roleSnare', 'roleTom', 'roleHihat', 'roleOverhead', 'roleCymbal', 'roleRoom'],
+  /** ¿Es una DI, por su nombre? */
+  isDI(name) { return /\bdi\b|_di\b|\bdi_|d\.i\.|\bdirect\b|\bdirecta?\b/.test(String(name ?? '').toLowerCase()); },
+  /** ¿Es un micro de ampli o de caja (bajo o guitarra), por su nombre? */
+  isAmpMic(name) {
+    const n = String(name ?? '').toLowerCase();
+    if (AddOnLogic.isDI(n)) return false;
+    return /\b(amp|ampli|cab|cabinet|caja|mic|svt|ampeg|marshall|fender|vox|mesa|sm57|57|421|e906|r121|121|ribbon)\b|amp|cab/.test(n) || ['roleBass', 'roleGuitar'].includes(AddOnLogic.role(n));
+  },
+  /** ¿Micro de un lado (L/R) de una pareja? */
+  isSided(name) { return /(^|[\s_\-.(])(l|r|left|right|izq|der|izquierda|derecha)($|[\s_\-.)\d])/.test(String(name ?? '').toLowerCase()); },
+  /**
+   * Propuesta para un grupo de pistas grabadas a la vez ({ id, name }): con batería, las pistas de
+   * batería contra la caja de arriba (si no hay, la caja; si no, un overhead mono); sin batería, los micros
+   * de ampli contra su DI (la del bajo si son micros de bajo). Devuelve { kind: 'drums' | 'amp', refId,
+   * picks: Set de ids que conviene corregir (sin la referencia ni las salas) } o null si no hay propuesta.
+   */
+  suggest(members) {
+    const role = (m) => AddOnLogic.role(m.name);
+    const drums = members.filter((m) => AddOnLogic.DRUM_ROLES.includes(role(m)));
+    const pick = (list, ref) => new Set(list.filter((m) => m.id !== ref && !AddOnLogic.isDistant(m.name)).map((m) => m.id));
+    if (drums.length >= 2) {
+      const snares = drums.filter((m) => role(m) === 'roleSnare');
+      const low = (m) => /bot|bottom|under|abajo|debajo|btm/.test(String(m.name).toLowerCase());
+      const ref = snares.find((m) => /top|arriba|up|\bt\b/.test(String(m.name).toLowerCase()) && !low(m))
+        ?? snares.find((m) => !low(m))
+        ?? drums.find((m) => role(m) === 'roleOverhead' && !AddOnLogic.isSided(m.name))
+        ?? drums.find((m) => m.id === AddOnLogic.provisionalRef(drums));
+      return { kind: 'drums', refId: ref.id, picks: pick(drums, ref.id) };
+    }
+    const dis = members.filter((m) => AddOnLogic.isDI(m.name));
+    const amps = members.filter((m) => !dis.includes(m) && AddOnLogic.isAmpMic(m.name) && !AddOnLogic.DRUM_ROLES.includes(role(m)));
+    if (dis.length && amps.length) {
+      const bassy = (m) => role(m) === 'roleBass' || /svt|ampeg|b-?15|\bbass/.test(String(m.name).toLowerCase());
+      const bassAmps = amps.filter(bassy).length;
+      const ref = (bassAmps * 2 >= amps.length ? dis.find(bassy) : dis.find((m) => role(m) === 'roleGuitar')) ?? dis[0];
+      return { kind: 'amp', refId: ref.id, picks: pick(amps, ref.id) };
+    }
+    return null;
+  },
+
   /** Referencia provisional de un grupo: la de menor prioridad; a igualdad, la primera. ids: [{ id, name }]. */
   provisionalRef(members) {
     let best = null;
@@ -536,10 +579,83 @@ const AddOnLogic = {
   },
 
   /** ¿Se marca la pista para corregir al terminar el análisis? */
-  preselect({ state, reliability, name }) {
+  preselect({ state, reliability, name, suggested }) {
+    if (suggested === false) return false; // hay propuesta y esta pista no está en ella
     if (!['partial', 'outOfPhase', 'inverted'].includes(state)) return false;
     if (reliability?.level === 'doubtful') return false;
     return !AddOnLogic.isDistant(name);
+  },
+
+  // ---------- WAV por trozos ----------
+  /**
+   * Cabecera de un WAV (DataView de sus primeros bytes): { sampleRate, channels, bits, float, blockAlign,
+   * dataOffset, frames } o null si no es un WAV PCM (16/24/32 bits) o float de 32 bits, o el «data» no cabe.
+   */
+  parseWavHeader(dv) {
+    const tag = (o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+    if (dv.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+    let o = 12, fmt = null;
+    while (o + 8 <= dv.byteLength) {
+      const id = tag(o), len = dv.getUint32(o + 4, true);
+      if (id === 'fmt ') {
+        let code = dv.getUint16(o + 8, true);
+        const channels = dv.getUint16(o + 10, true), sampleRate = dv.getUint32(o + 12, true), blockAlign = dv.getUint16(o + 20, true), bits = dv.getUint16(o + 22, true);
+        if (code === 0xfffe && len >= 26) code = dv.getUint16(o + 32, true);
+        fmt = { code, channels, sampleRate, blockAlign, bits };
+      } else if (id === 'data') {
+        if (!fmt) return null;
+        const okPcm = fmt.code === 1 && [16, 24, 32].includes(fmt.bits), okFloat = fmt.code === 3 && fmt.bits === 32;
+        if (!(okPcm || okFloat) || fmt.blockAlign !== (fmt.bits / 8) * fmt.channels) return null;
+        return { sampleRate: fmt.sampleRate, channels: fmt.channels, bits: fmt.bits, float: okFloat, blockAlign: fmt.blockAlign, dataOffset: o + 8, frames: Math.floor(len / fmt.blockAlign) };
+      }
+      o += 8 + len + (len & 1);
+    }
+    return null;
+  },
+
+  /** Decodifica `frames` muestras del DataView (desde su byte 0) a los canales `chans`, desde la posición `at`. */
+  decodePcm(dv, fmt, chans, at, frames) {
+    const by = fmt.bits / 8, n = Math.min(frames, Math.floor(dv.byteLength / fmt.blockAlign));
+    for (let i = 0; i < n; i++) {
+      for (let ch = 0; ch < fmt.channels; ch++) {
+        const q = i * fmt.blockAlign + ch * by;
+        let v;
+        if (fmt.float) v = dv.getFloat32(q, true);
+        else if (by === 2) v = dv.getInt16(q, true) / 32768;
+        else if (by === 3) { const x = dv.getUint8(q) | (dv.getUint8(q + 1) << 8) | (dv.getInt8(q + 2) << 16); v = x / 8388608; }
+        else v = dv.getInt32(q, true) / 2147483648;
+        chans[ch][at + i] = v;
+      }
+    }
+  },
+
+  // ---------- Corrección clip a clip ----------
+  /**
+   * Cómo desplaza `ms` (positivo = más tarde) cada clip de una pista, sin que se vea en sus bordes si se
+   * puede: deslizar el audio DENTRO del clip cuando el archivo tiene audio de sobra en ese lado (los cortes
+   * y fundidos quedan donde estaban); si no, mover el clip; y el clip que no cabe antes del inicio de la
+   * sesión, recortarle el final y deslizar (trimSlip). Lo deslizado así antes se devuelve primero (slipBack).
+   * clips: [{ id, startSec, stopSec, srcStartNs, srcStopNs, srcLenNs, slipped?: { ms, stopTick } }].
+   * Devuelve [{ id, op: 'slip' | 'move' | 'trimSlip' | 'slipBack', ms, toSec? , stopTick? }] en el orden
+   * en que hay que hacerlo (hacia atrás empezando por el último al retrasar, para no pisar el siguiente).
+   */
+  clipPlan(clips, ms) {
+    if (!ms) return [];
+    const need = Math.abs(ms) * 1e6, out = [];
+    for (const c of clips) {
+      if (ms > 0 && c.slipped?.ms > 0) {
+        const back = Math.min(ms, c.slipped.ms);
+        out.push({ id: c.id, op: 'slipBack', ms: back, stopTick: c.slipped.stopTick });
+        if (ms - back > 1e-9) out.push({ id: c.id, op: 'move', ms: ms - back, toSec: c.startSec + (ms - back) / 1000 });
+      } else if (ms > 0 && c.srcStartNs >= need) out.push({ id: c.id, op: 'slip', ms });
+      else if (ms > 0) out.push({ id: c.id, op: 'move', ms, toSec: c.startSec + ms / 1000 });
+      else if (c.srcLenNs - c.srcStopNs >= need) out.push({ id: c.id, op: 'slip', ms });
+      else if (c.startSec + ms / 1000 >= -1e-9) out.push({ id: c.id, op: 'move', ms, toSec: Math.max(0, c.startSec + ms / 1000) });
+      else out.push({ id: c.id, op: 'trimSlip', ms });
+    }
+    const pos = new Map(clips.map((c) => [c.id, c.startSec]));
+    const moves = out.filter((o) => o.op === 'move').sort((a, b) => (ms > 0 ? pos.get(b.id) - pos.get(a.id) : pos.get(a.id) - pos.get(b.id)));
+    return [...out.filter((o) => o.op !== 'move'), ...moves];
   },
 
   // ---------- Mover el audio dentro de un clip ----------
