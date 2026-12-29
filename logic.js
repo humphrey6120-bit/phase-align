@@ -373,14 +373,14 @@ const AddOnLogic = {
 
   /** Rol de una pista según su nombre (clave de texto): kick, snare, tom, hihat, overhead, room, bass, guitar, keys, vocal… */
   role(name) {
-    const n = String(name ?? '').toLowerCase();
+    const n = String(name ?? '').toLowerCase().replace(/[_.]+/g, ' '); // «HH_03»: el guion bajo no corta palabra
     const rules = [
       ['roleKick', /\b(bd|kick|kik|bombo|bass ?drum)\b|kick|bombo/],
-      ['roleSnare', /\b(sn|snr|snare|caja)\b|snare|caja/],
-      ['roleTom', /\btom|floor/],
-      ['roleHihat', /\b(hh|hat|hihat|hi-hat|charles)\b|hihat|hi-hat/],
-      ['roleOverhead', /\b(oh|ovh|overhead|over)\b|overhead|ovh/],
+      ['roleSnare', /\b(sn|snr|snt|snb|sd|snare|caja)\b|snare|caja/],
+      ['roleTom', /\btom|floor|\brack|\b(ft|ht|mt)\b/],
+      ['roleOverhead', /\b(oh|ohs|ovh|overhead|over)\b|overhead|ovh/],
       ['roleRoom', AddOnLogic.DISTANT],
+      ['roleHihat', /\b(hh|hat|hihat|hi-hat|charles)\b|hihat|hi-hat/], // después de overhead y room: «OVH_HH» es un overhead
       ['roleCymbal', /\bride|crash|cymbal|plato/],
       ['roleBass', /\b(bass|bajo|bss|bs)\b|bass|bajo/],
       ['roleGuitar', /\b(gtr|guit|guitar|guitarra|acc|acoustic)\b|guit|gtr|acc_/],
@@ -438,8 +438,8 @@ const AddOnLogic = {
     const pick = (list, ref) => new Set(list.filter((m) => m.id !== ref && !AddOnLogic.isDistant(m.name)).map((m) => m.id));
     if (drums.length >= 2) {
       const snares = drums.filter((m) => role(m) === 'roleSnare');
-      const low = (m) => /bot|bottom|under|abajo|debajo|btm/.test(String(m.name).toLowerCase());
-      const ref = snares.find((m) => /top|arriba|up|\bt\b/.test(String(m.name).toLowerCase()) && !low(m))
+      const low = (m) => /bot|bottom|under|abajo|debajo|btm|\bsnb\b/.test(String(m.name).toLowerCase());
+      const ref = snares.find((m) => /top|arriba|up|\bt\b|\bsnt\b/.test(String(m.name).toLowerCase()) && !low(m))
         ?? snares.find((m) => !low(m))
         ?? drums.find((m) => role(m) === 'roleOverhead' && !AddOnLogic.isSided(m.name))
         ?? drums.find((m) => m.id === AddOnLogic.provisionalRef(drums));

@@ -17,6 +17,16 @@ describe('propuesta de pistas y referencia', () => {
     expect(nameOf(g, s.refId)).toBe('SN TOP');
     expect([...s.picks].map((id) => nameOf(g, id)).sort()).toEqual(['BD IN', 'BD OUT', 'OH L', 'OH R', 'SN BOT']);
   });
+  it('guion bajo: HH_03 es charles, BD IN_03 bombo', () => {
+    expect(['HH_03', 'BD IN_03', 'SN TOP1_03', 'OVH_HH'].map(L.role)).toEqual(['roleHihat', 'roleKick', 'roleSnare', 'roleOverhead']);
+  });
+  it('nombres cortos (SnT, SnB, Rack, Floor, OHS, Hat): referencia SnT', () => {
+    const g = tracks(['1 Kick.e_01', '2 KICK SR_01', '3 SnT.e_01', '4 SnB.e_01', '5 Rack.e_01', '6 Floor.e_01', '7 OHS.e_01.L', '7 OHS.e_01.R', '9 Hat.e_01']);
+    expect(['3 SnT.e_01', '4 SnB.e_01', '5 Rack.e_01', '6 Floor.e_01', '7 OHS.e_01.L', '9 Hat.e_01'].map(L.role)).toEqual(['roleSnare', 'roleSnare', 'roleTom', 'roleTom', 'roleOverhead', 'roleHihat']);
+    const s = L.suggest(g);
+    expect(nameOf(g, s.refId)).toBe('3 SnT.e_01');
+    expect(s.picks.size).toBe(8);
+  });
   it('batería sin caja: un overhead mono', () => {
     const g = tracks(['Kick', 'OH L', 'OH R', 'OH Mono']);
     expect(nameOf(g, L.suggest(g).refId)).toBe('OH Mono');
