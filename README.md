@@ -1,6 +1,6 @@
 # Phase Align
 
-Check whether the recorded tracks of your session are in phase and line them up. Phase Align compares each track with a reference track, tells you how many milliseconds and samples apart they are and whether the polarity is flipped, and corrects it for you, automatically or by hand while you watch both waveforms line up.
+Free. Lines up recorded tracks to a reference, to the sample, and fixes flipped polarity: drum mics (kick in and out, snare top and bottom, overheads to the snare) or a bass or guitar amp to its DI. Press Analyse and Apply, or line a track up by hand with the POSITION knob while both waveforms overlap.
 
 ![Phase Align in LUNA: the tracks with their correlation and state, the overlaid waveforms of the selected track and its reference, and the manual POSITION knob](.github/screenshots/phase-align.png)
 
@@ -30,6 +30,9 @@ Check whether the recorded tracks of your session are in phase and line them up.
 Every change can be undone with Phase Align's **Undo** button.
 
 ### What's new
+
+**1.2.5**
+- Listed under Editing as well as Mixing & Mastering, and a shorter description. No change in how it works.
 
 **1.2.4**
 - Version number fix so UA Universe picks up the latest release. No change in how it works.
